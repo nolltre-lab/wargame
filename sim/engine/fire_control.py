@@ -58,17 +58,18 @@ def threat_value(target: "Unit") -> float:
 
     Returns a value in [0.0, 1.0].  Used by expected_benefit().
 
-    Stub: domain base × HP fraction (damaged targets are closer to destruction anyway).
+    Deliberately ignores HP fraction: a frigate at 10% HP still carries its full
+    missile complement and fires each tick just as lethally as at full health.
+    Factoring HP in caused the AI to hold fire against damaged but still-armed
+    targets, which is the wrong tactic in missile-dominated warfare.
 
     Future improvements (wire in order):
     - weapon reach: count friendly units inside target's weapon range → higher = more threatening
-    - target ammo state: near-winchester target is less dangerous
+    - target ammo state: near-winchester target is less dangerous (wire after magazine tracking)
     - strategic weight: multiply by objective proximity / value
     - attacker self-preservation: large bonus when target can directly shoot the firer
     """
-    domain_base = _DOMAIN_THREAT.get(getattr(target, "domain", "ground"), 0.65)
-    hp_frac = target.hp / target.max_hp if target.max_hp > 0 else 1.0
-    return domain_base * hp_frac
+    return _DOMAIN_THREAT.get(getattr(target, "domain", "ground"), 0.65)
 
 
 # ── Benefit function ──────────────────────────────────────────────────────────
