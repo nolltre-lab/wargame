@@ -4,6 +4,7 @@ import 'maplibre-gl/dist/maplibre-gl.css';
 import { emptyFC, circlePolygon, conePolygon, type RingFeature } from '../lib/geo';
 import { loadSidcImage } from '../lib/milsymbol';
 import type { BuilderUnit, Objective, RingToggles, UnitTypeInfo } from '../types';
+import { useSimStore } from '../store/simStore';
 
 // ── Shared objective popup helpers ────────────────────────────────────────────
 
@@ -109,7 +110,12 @@ function builderSensorRings(
 function builderWeaponRings(
   units: BuilderUnit[], unitTypes: Record<string, UnitTypeInfo>,
   tgt: 'air' | 'surface', show: boolean, sel: string | null,
+  selWeaponRange?: number | null,
 ): MapData {
+  // weapon_library lives at the top level of the unit-types response (as an extra key)
+  const wlib: Record<string, { range_km: number; target_classes: string[] }> =
+    (unitTypes as Record<string, unknown>).weapon_library as Record<string, { range_km: number; target_classes: string[] }> ?? {};
+
   const feats: RingFeature[] = [];
   for (const u of units) {
     const info = unitTypes[u.unit_type];
@@ -121,9 +127,28 @@ function builderWeaponRings(
       ? vtargets.includes('air')
       : vtargets.includes('ground') || vtargets.includes('naval');
     if (!can) continue;
-    // Respect loadout weapon_km override if set
-    const preset = u.loadout ? info.loadout_presets?.[u.loadout] : undefined;
-    const weapon_km = preset?.weapon_km ?? info.weapon_km ?? 0;
+
+    // Weapon range: selected unit may have a per-weapon override
+    let weapon_km = 0;
+    if (isSel && selWeaponRange != null) {
+      weapon_km = selWeaponRange;
+    } else {
+      // Compute from loadout preset using named weapons where available
+      const preset = u.loadout ? info.loadout_presets?.[u.loadout] : undefined;
+      if (preset?.magazines && Object.keys(wlib).length > 0) {
+        for (const [wname, count] of Object.entries(preset.magazines)) {
+          if (!wlib[wname] || (count as number) <= 0) continue;
+          const tc = wlib[wname].target_classes ?? [];
+          const matchesTgt = tgt === 'air'
+            ? tc.includes('air')
+            : tc.includes('ground') || tc.includes('naval');
+          if (matchesTgt) weapon_km = Math.max(weapon_km, wlib[wname].range_km);
+        }
+      }
+      // Fallback to preset.weapon_km or library default
+      if (weapon_km <= 0) weapon_km = preset?.weapon_km ?? info.weapon_km ?? 0;
+    }
+
     if (weapon_km <= 0) continue;
     const f = circlePolygon(u.lat, u.lon, weapon_km);
     f.properties = { side: u.side, selected: isSel };
@@ -178,6 +203,7 @@ export function BuilderMap({
   const objPopupRef = useRef<maplibregl.Popup | null>(null);
   const objectivesRef = useRef<Objective[]>([]);
   const [mapReady, setMapReady] = useState(false);
+  const selectedWeaponRange = useSimStore(s => s.selectedWeaponRange);
   const [territoriesRaw, setTerritoriesRaw] = useState<GeoJsonFC | null>(null);
 
   // Keep objectives ref current so popup click handler always reads fresh data
@@ -438,10 +464,10 @@ export function BuilderMap({
     const sd = (id: string, data: MapData) =>
       (map.getSource(id) as maplibregl.GeoJSONSource)?.setData(data);
     sd('sensor-rings', builderSensorRings(units, unitTypes, rings.sensor, selectedUnitId));
-    sd('air-rings',    builderWeaponRings(units, unitTypes, 'air',     rings.airWeapon,     selectedUnitId));
-    sd('srf-rings',    builderWeaponRings(units, unitTypes, 'surface', rings.surfaceWeapon, selectedUnitId));
+    sd('air-rings',    builderWeaponRings(units, unitTypes, 'air',     rings.airWeapon,     selectedUnitId, selectedWeaponRange));
+    sd('srf-rings',    builderWeaponRings(units, unitTypes, 'surface', rings.surfaceWeapon, selectedUnitId, selectedWeaponRange));
     sd('territory',    buildTerritoryFC(territoriesRaw, objectives, rings.territory));
-  }, [mapReady, units, unitTypes, rings, selectedUnitId, territoriesRaw, objectives]);
+  }, [mapReady, units, unitTypes, rings, selectedUnitId, selectedWeaponRange, territoriesRaw, objectives]);
 
   // ── Objective markers ─────────────────────────────────────────────────────
   useEffect(() => {

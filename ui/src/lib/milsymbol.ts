@@ -55,37 +55,103 @@ export async function loadSidcImage(sidc: string): Promise<ImageData> {
   });
 }
 
-/** SIDC template per unit_type. Position 1 (affiliation) is '_' — substitute F or H. */
-const SIDC_TEMPLATE: Record<string, string> = {
-  f16c:              'S_APMFF----E---',
-  f35a:              'S_APMFF----E---',
-  eurofighter:       'S_APMFF----E---',
-  su27s:             'S_APMFF----E---',
-  su30sm:            'S_APMFF----E---',
-  su34:              'S_APMFF----E---',
-  a10c:              'S_APMCF----E---',
-  su25:              'S_APMCF----E---',
-  challenger2:       'S_GPUC-----E---',
-  t80u:              'S_GPUC-----E---',
-  leopard2a6:        'S_GPUC-----E---',
-  infantry_mech:     'S_GPUCI----E---',
-  infantry_light:    'S_GPUCI----E---',
-  vdv_btg:           'S_GPUCIA---E---',
-  himars:            'S_GPUCRH---E---',
-  mlrs_m270:         'S_GPUCRH---E---',
-  iskander_m:        'S_GPUCRH---E---',
-  patriot_pac3:      'S_GPAMAD---E---',
-  s300v4:            'S_GPAMAD---E---',
-  buk_m3:            'S_GPAMAD---E---',
-  pantsir_s1:        'S_GPAMAD---E---',
-  nasams:            'S_GPAMAD---E---',
-  frigate_hnlms:     'S_SPCLFF---E---',
-  destroyer_arleigh: 'S_SPCLDD---E---',
-  slava_cg:          'S_SPCLCC---E---',
-  submarine_ula:     'S_SPCLS----E---',
+/**
+ * Per-unit-type NATO APP-6A symbology characteristics.
+ * dimension: A=Air, G=Ground, S=Sea Surface, U=Subsurface
+ * function_id: APP-6A function code (padded to 6 chars in SIDC)
+ * echelon: size indicator above symbol (F=Battalion/Squadron, E=Company/Battery, -=none)
+ *
+ * SIDC formula (15 chars): S{affil}{dim}P{func6chars}-{echelon}---
+ * affil: F=Friend(blue), H=Hostile(red), N=Neutral, U=Unknown
+ */
+const NATO_ATTRS: Record<string, { dimension: string; function_id: string; echelon: string }> = {
+  // ── AIR (A) ────────────────────────────────────────────────────────────
+  f16c:              { dimension: 'A', function_id: 'CFF',  echelon: 'F' },
+  f35a:              { dimension: 'A', function_id: 'CFF',  echelon: 'F' },
+  jas39e:            { dimension: 'A', function_id: 'CFF',  echelon: 'F' },
+  jas39c:            { dimension: 'A', function_id: 'CFF',  echelon: 'F' },
+  fa18c:             { dimension: 'A', function_id: 'CFF',  echelon: 'F' },
+  eurofighter:       { dimension: 'A', function_id: 'CFF',  echelon: 'F' },
+  su27s:             { dimension: 'A', function_id: 'CFF',  echelon: 'F' },
+  su30sm:            { dimension: 'A', function_id: 'CFF',  echelon: 'F' },
+  su35s:             { dimension: 'A', function_id: 'CFF',  echelon: 'F' },
+  mig29s:            { dimension: 'A', function_id: 'CFF',  echelon: 'F' },
+  mig31bm:           { dimension: 'A', function_id: 'CFF',  echelon: 'F' },
+  su57:              { dimension: 'A', function_id: 'CFF',  echelon: 'F' },
+  su34:              { dimension: 'A', function_id: 'CFB',  echelon: 'F' },
+  a10c:              { dimension: 'A', function_id: 'CFB',  echelon: 'F' },
+  su25:              { dimension: 'A', function_id: 'CFB',  echelon: 'F' },
+  asc890_argus:      { dimension: 'A', function_id: 'WA',   echelon: '-' },
+  globaleye:         { dimension: 'A', function_id: 'WA',   echelon: '-' },
+  e7_wedgetail:      { dimension: 'A', function_id: 'WA',   echelon: '-' },
+  e3g_awacs:         { dimension: 'A', function_id: 'WA',   echelon: '-' },
+  a50u:              { dimension: 'A', function_id: 'WA',   echelon: '-' },
+  a100_premier:      { dimension: 'A', function_id: 'WA',   echelon: '-' },
+  p8a_poseidon:      { dimension: 'A', function_id: 'WMS',  echelon: '-' },
+  il38n:             { dimension: 'A', function_id: 'WMS',  echelon: '-' },
+  // ── GROUND (G) ─────────────────────────────────────────────────────────
+  challenger2:       { dimension: 'G', function_id: 'UCA',  echelon: 'F' },
+  t80u:              { dimension: 'G', function_id: 'UCA',  echelon: 'F' },
+  t72b3:             { dimension: 'G', function_id: 'UCA',  echelon: 'F' },
+  t14_armata:        { dimension: 'G', function_id: 'UCA',  echelon: 'F' },
+  leopard2a6:        { dimension: 'G', function_id: 'UCA',  echelon: 'F' },
+  leopard2a7:        { dimension: 'G', function_id: 'UCA',  echelon: 'F' },
+  k2_panther:        { dimension: 'G', function_id: 'UCA',  echelon: 'F' },
+  cv9040:            { dimension: 'G', function_id: 'UCIZ', echelon: 'F' },
+  infantry_mech:     { dimension: 'G', function_id: 'UCIZ', echelon: 'F' },
+  infantry_light:    { dimension: 'G', function_id: 'UCI',  echelon: 'F' },
+  vdv_btg:           { dimension: 'G', function_id: 'UCIA', echelon: 'F' },
+  himars:            { dimension: 'G', function_id: 'UCRH', echelon: 'E' },
+  mlrs_m270:         { dimension: 'G', function_id: 'UCRH', echelon: 'E' },
+  iskander_m:        { dimension: 'G', function_id: 'UCRH', echelon: 'E' },
+  archer_spg:        { dimension: 'G', function_id: 'UCFH', echelon: 'E' },
+  pzh2000:           { dimension: 'G', function_id: 'UCFH', echelon: 'E' },
+  patriot_pac3:      { dimension: 'G', function_id: 'AMAD', echelon: 'E' },
+  s300v4:            { dimension: 'G', function_id: 'AMAD', echelon: 'E' },
+  s400_battery:      { dimension: 'G', function_id: 'AMAD', echelon: 'E' },
+  s500_prometheus:   { dimension: 'G', function_id: 'AMAD', echelon: 'E' },
+  buk_m3:            { dimension: 'G', function_id: 'AMAD', echelon: 'E' },
+  nasams:            { dimension: 'G', function_id: 'AMAD', echelon: 'E' },
+  iris_t_slm:        { dimension: 'G', function_id: 'AMAD', echelon: 'E' },
+  pantsir_s1:        { dimension: 'G', function_id: 'AMAD', echelon: 'E' },
+  bastion_p:         { dimension: 'G', function_id: 'UCMS', echelon: 'E' },
+  bal_battery:       { dimension: 'G', function_id: 'UCMS', echelon: 'E' },
+  rbs15_battery:     { dimension: 'G', function_id: 'UCMS', echelon: 'E' },
+  // ── SEA SURFACE (S) ────────────────────────────────────────────────────
+  destroyer_arleigh: { dimension: 'S', function_id: 'CLDD', echelon: '-' },
+  frigate_hnlms:     { dimension: 'S', function_id: 'CLFF', echelon: '-' },
+  fdi_frigate:       { dimension: 'S', function_id: 'CLFF', echelon: '-' },
+  iver_huitfeldt:    { dimension: 'S', function_id: 'CLFF', echelon: '-' },
+  sachsen_f124:      { dimension: 'S', function_id: 'CLFF', echelon: '-' },
+  gorshkov_22350:    { dimension: 'S', function_id: 'CLFF', echelon: '-' },
+  miecznik_frigate:  { dimension: 'S', function_id: 'CLFF', echelon: '-' },
+  slava_cg:          { dimension: 'S', function_id: 'CLCC', echelon: '-' },
+  visby_corvette:    { dimension: 'S', function_id: 'CLCV', echelon: '-' },
+  visby_mk2:         { dimension: 'S', function_id: 'CLCV', echelon: '-' },
+  hamina_fac:        { dimension: 'S', function_id: 'CLCV', echelon: '-' },
+  karakurt_corvette: { dimension: 'S', function_id: 'CLCV', echelon: '-' },
+  pohjanmaa_corvette:{ dimension: 'S', function_id: 'CLCV', echelon: '-' },
+  merchant_vessel:   { dimension: 'S', function_id: 'MTO',  echelon: '-' },
+  // ── SUBSURFACE (U) ─────────────────────────────────────────────────────
+  gotland_sub:       { dimension: 'U', function_id: 'CSS',  echelon: '-' },
+  a26_sub:           { dimension: 'U', function_id: 'CSS',  echelon: '-' },
+  kilo_636:          { dimension: 'U', function_id: 'CSS',  echelon: '-' },
+  type212a_sub:      { dimension: 'U', function_id: 'CSS',  echelon: '-' },
+  submarine_ula:     { dimension: 'U', function_id: 'CSS',  echelon: '-' },
 };
 
-export function sidcForUnit(unitType: string, side: 'blue' | 'red'): string {
-  const t = SIDC_TEMPLATE[unitType] ?? 'S_GPUCI----E---';
-  return t.replace('_', side === 'blue' ? 'F' : 'H');
+const AFFIL: Record<string, string> = { blue: 'F', red: 'H', neutral: 'N' };
+
+/**
+ * Derive a 15-char APP-6A SIDC from unit characteristics.
+ * Formula: S{affil}{dim}P{func6chars}-{echelon}---
+ * This is the single source of truth for map rendering — scenarios
+ * no longer need to store a correct SIDC; this always overrides.
+ */
+export function sidcForUnit(unitType: string, side: 'blue' | 'red' | 'neutral'): string {
+  const affil   = AFFIL[side] ?? 'U';
+  const attrs   = NATO_ATTRS[unitType] ?? { dimension: 'G', function_id: 'UCI', echelon: '-' };
+  const func6   = attrs.function_id.padEnd(6, '-').slice(0, 6);
+  const echelon = attrs.echelon;
+  return `S${affil}${attrs.dimension}P${func6}-${echelon}---`;
 }

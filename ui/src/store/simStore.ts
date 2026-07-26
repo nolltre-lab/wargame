@@ -10,10 +10,12 @@ interface SimStore extends Omit<SimState, 'events'> {
   eventLog: CombatEvent[];
   selectedUnitId: string | null;
   selectedMissileId: string | null;
-  last_tick_real_time: number;   // Date.now() when the last tick arrived
+  selectedWeaponKey: string | null;   // which weapon chip is active
+  selectedWeaponRange: number | null; // that weapon's range_km (drives ring override)
   perspective: Perspective;
   selectUnit: (id: string | null) => void;
   selectMissile: (id: string | null) => void;
+  setSelectedWeapon: (key: string | null, range: number | null) => void;
   setPerspective: (p: Perspective) => void;
   setSimState: (state: SimState) => void;
   getSelectedUnit: () => Unit | null;
@@ -38,13 +40,15 @@ export const useSimStore = create<SimStore>((set, get) => ({
   eventLog: [],
   selectedUnitId: null,
   selectedMissileId: null,
-  last_tick_real_time: 0,
+  selectedWeaponKey: null,
+  selectedWeaponRange: null,
   tick_duration_s: 60,
   speed_multiplier: 1,
   perspective: 'god',
 
-  selectUnit: (id) => set({ selectedUnitId: id, selectedMissileId: null }),
-  selectMissile: (id) => set({ selectedMissileId: id, selectedUnitId: null }),
+  selectUnit: (id) => set({ selectedUnitId: id, selectedMissileId: null, selectedWeaponKey: null, selectedWeaponRange: null }),
+  selectMissile: (id) => set({ selectedMissileId: id, selectedUnitId: null, selectedWeaponKey: null, selectedWeaponRange: null }),
+  setSelectedWeapon: (key, range) => set({ selectedWeaponKey: key, selectedWeaponRange: range }),
   setPerspective: (p) => set({ perspective: p }),
 
   setSimState: (state) =>
@@ -67,7 +71,6 @@ export const useSimStore = create<SimStore>((set, get) => ({
         red_detected_missiles: state.red_detected_missiles ?? [],
         tick_duration_s: state.tick_duration_s ?? 60,
         speed_multiplier: state.speed_multiplier ?? 1,
-        last_tick_real_time: Date.now(),
         latestEvents: incoming,
         eventLog: newLog,
       };

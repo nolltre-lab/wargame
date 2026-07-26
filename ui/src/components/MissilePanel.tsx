@@ -2,13 +2,11 @@ import { useSimStore } from '../store/simStore';
 
 const MONO = { fontFamily: '"Courier New", monospace' } as const;
 
-const AMMO_LABEL: Record<string, string> = { aa: 'AIR-TO-AIR', ag: 'AIR-TO-GROUND', as: 'ANTI-SHIP' };
+const AMMO_LABEL: Record<string, string> = { aa: 'AIR-TO-AIR', ag: 'AIR-TO-GROUND', as: 'ANTI-SHIP', gun: 'DIRECT FIRE' };
 
 function weaponName(weapon_label: string, ammo_type: string): string {
-  // Extract parenthetical name if present: "Air Superiority (Meteor)" → "Meteor"
-  const m = weapon_label.match(/\(([^)]+)\)/);
-  if (m) return m[1];
-  return weapon_label || AMMO_LABEL[ammo_type] || ammo_type.toUpperCase();
+  if (weapon_label) return weapon_label;
+  return AMMO_LABEL[ammo_type] || ammo_type.toUpperCase();
 }
 const AMMO_COLOR: Record<string, Record<string, string>> = {
   blue: { aa: '#00eeff', ag: '#ffdd00', as: '#ff8800' },

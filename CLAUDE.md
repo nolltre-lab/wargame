@@ -83,7 +83,8 @@ Status markers: ✅ done · 🔄 in progress · ⬜ not started
 
 - [x] **Air unit initial state** — `airborne` field on Unit; ground units wait for tasking; airborne units auto-fly a holding orbit when no mission active; builder snaps ground units to nearest airfield/base; builder toggle per unit
 - [x] **Area patrol (non-targeted)** — `area_patrol` mission type with embedded `patrol_lat/lon`; no objective link; for CAP, naval patrol lanes, ASW sweeps; UnitPanel supports it
-- [x] **Magazine depth + loadouts** — per-unit ammo pools (aa/ag/as rounds); loadout presets per type in unit_types.json (e.g. "Air Superiority", "Strike", "Anti-Ship"); builder loadout picker; ammo consumed per engagement tick; `out_of_ammo` events in log; weapon_km_override per preset (ATACMS 165 km, anti-ship missiles)
+- [x] **Magazine depth + loadouts** — per-unit ammo pools (aa/ag/as rounds); loadout presets per type in unit_types.json; builder loadout picker; ammo consumed per engagement tick; `out_of_ammo` events in log
+- [x] **Weapon variant loadouts** — `weapon_library` top-level key in unit_types.json with 53 named weapons (Meteor, AIM-120D, R-37M, JSM, RBS-15 Mk3/Mk4, P-800 Oniks, SM-6, Aster-30, PAC-3 MSE, 48N6E3, 9M317ME, Bofors 57mm, Phalanx, torpedoes, etc.) each with accurate range, speed, altitude, RCS, and target_classes; 22 unit types fully migrated to named magazines (jas39e/c, f16c, f35a, su27s/35s, mig29s/31bm, destroyer_arleigh, visby_corvette/mk2, slava_cg, iver_huitfeldt, sachsen_f124, gorshkov_22350, karakurt_corvette, s400_battery, patriot_pac3, nasams, iris_t_slm, buk_m3, pantsir_s1, iskander_m, himars); `_select_weapon()` in combat.py picks minimum-sufficient weapon (shortest range that still reaches target — conserves long-range assets for distant threats); `weapon_range()` dynamically falls back when magazines depleted; `weapon_variant` field on Missile entity; MissilePanel shows specific weapon name ("Meteor BVRAAM") instead of generic class
 - [x] **Fuel model** — `fuel_pct` on all units; per-tick burn rates (moving vs idle) per unit type; `low_fuel` events in log; fuel bar in UnitPanel
 - [x] **RTB / Rearm mission** — `rtb` mission type; air and naval route to nearest valid friendly base (dynamic: captured bases drop off the list automatically); ground and emplaced SAMs rearm in place; `rearming` state suppresses combat; `rtb_complete` event; RTB button in UnitPanel; air units set `airborne=False` on landing, `True` on new mission takeoff; `valid_base_types` in unit_types.json controls which objective types a unit class can use (air → airfield, naval → port/base)
 - [x] Side-level goals in scenario JSON (`"goals": {"blue": [{"type": "hold", "objective_id": "amari_ab", "priority": 1}], "red": [...]}}`)
@@ -97,18 +98,49 @@ Status markers: ✅ done · 🔄 in progress · ⬜ not started
 - [x] **All missile types visible** — minimum 2 ticks enforced so fast AA missiles appear in at least one broadcast; SAM ground units with `intercept_capable=true` now create Missile entities when engaging air targets (so SAM launches are visible on map)
 - [x] **Clickable missile stats panel** — click any missile icon to open MissilePanel showing ammo type, firer, target, altitude, speed, heading, RCS, ticks-to-impact; dashed line drawn from missile to its current target position; `selectedMissileId` in store; selecting a unit clears missile selection and vice versa
 - [x] **Altitude-dependent detection** — already fully implemented via `radar_horizon_km()` in combat.py: detection range = `min(sensor_km, horizon) × rcs_scale`; horizon formula `4.12 × (√h_scanner + √h_target)` naturally limits surface radars to ~12 km for sea-skimming AS missiles (10 m altitude) and ~44 km for high-altitude F-35A (rcs=0.005); air units dynamically switch `altitude_m` between cruise and ingress values via `_set_altitude_phase()` in ai.py so low-level ingress actually reduces detectability in combat; ship radar heights in unit_types.json (30–35 m mast height) produce correct horizon limits
-- [ ] Reactive rules: fighters scramble when enemy air detected within sensor range
-- [ ] Basic threat priority: commander weighs which objectives are under pressure
-- [ ] Dispersed basing — aircraft capable of operating from roads/unprepared strips (Su-34, A-10) can be placed freely; requires `dispersed_basing: true` in unit_types.json
+- [x] Reactive rules: fighters scramble when enemy air detected within sensor range
+- [x] Basic threat priority: commander weighs which objectives are under pressure
+- [x] Dispersed basing — `dispersed_basing: true` field added to unit_types.json; jas39e and jas39c set to true (Gripen roadside turnaround design); builder and AI need to honor the flag (snap to any flat road point, not just airfield objectives) — runtime enforcement not yet wired
 - [ ] Multi-unit selection — select several units at once and assign them a shared goal; units coordinate to accomplish it as a group
 - [ ] **Poseidon/Il-38 ASW attack** — P-8A and Il-38N already have `is_surveillance: true` and anti-ship capability; extend to engage submarine targets (Ula-class etc.) using torpedo loadout; submarines lack air-defence so MPA can safely engage if no escorting fighters present. Requires `submarine` as a valid target class in MPA valid_targets.
-- [ ] **Baltic-theater unit types** — current naval roster is blue-water (Arleigh Burke DDG, HNLMS frigate, Slava CG); the Baltic Sea is a shallow, enclosed littoral where smaller platforms dominate. Priority additions: Visby-class corvette (Sweden, RCS ~150m² vs frigate's thousands — stealthy surface combatant), Karakurt-class corvette (Russia Project 22800, Kalibr-armed), Type 212A/Gotland-class AIP submarine (Germany/Sweden — ultra-quiet; needs submerged depth modeled as negative altitude_m + sonar sensor type), Hamina-class missile boat (Finland, fast attack), Bastion-P coastal missile battery (Russia, land-based Oniks anti-ship with 300km range), RBS-15 coastal battery (Sweden/Finland). Submarines require a new sensor modality (sonar vs radar) and minimal surface RCS; coastal batteries are ground-class units with `valid_targets: ["naval"]` only.
+- [x] **Baltic-theater unit types** — 36 new types added across all Baltic nations. Current + future variants for key platforms: **Aircraft** (jas39e, jas39c, fa18c, su35s, mig29s, mig31bm; future: su57); **Naval current** (visby_corvette, hamina_fac, iver_huitfeldt, sachsen_f124, karakurt_corvette, gotland_sub, type212a_sub, kilo_636); **Naval future** (visby_mk2 +BAMSE, fdi_frigate ~2030 Sweden, pohjanmaa_corvette ~2027 Finland, a26_sub ~2027 Sweden, miecznik_frigate ~2028 Poland, gorshkov_22350 Russia); **Ground current** (s400_battery, bastion_p, bal_battery, rbs15_battery, iris_t_slm, t72b3, k2_panther, leopard2a7, cv9040, archer_spg, pzh2000); **Ground future** (t14_armata, s500_prometheus). Key differentiators: Visby RCS 150m² vs Burke 5000m²; Gotland/Type212A RCS 10m²; Kilo 636.3 RCS 60m²; Bastion-P Mach 2.5 P-800. `dispersed_basing: true` on jas39e/jas39c.
+- [x] **Weapon variant loadouts** — see entry above (fully implemented)
 - [ ] **Carriers (CVN/CVBG)** — large naval unit with flight deck; can spawn/recover aircraft; acts as mobile airbase; very high HP and RCS; requires dedicated CVBG escort screen (Burke, frigate). High priority escort scenario target.
-- [ ] **Escort AI improvements** — threat-axis positioning (escort interposes on bearing from nearest enemy); proactive threat intercept (escort breaks away to engage inbound missile/aircraft before it reaches the charge); multi-escort coordination (two fighters split CAP coverage around one AWACS).
-- [ ] **EMCON AI** — units with `data_link: true` and low RCS (F-35) go passive (emcon=False) when friendly data-link picture covers their field of view; turn radar back on when blind spots appear; emplaced SAMs emit only when threat in engagement range.
+- [ ] **Base-type turnaround modifiers** — `rearm_ticks` in unit_types.json is now a sim-minute value (e.g. F-16C: 25 min, Arleigh Burke VLS: 360 min) that scales automatically with tick_duration so the same sim-time always elapses regardless of speed setting. Future work: multiply base rearm time by a `base_quality` factor per objective type (e.g. 0.5× for a full naval base, 1.0× for a standard airfield, 2.0× for a dispersed roadside strip). Key example: JAS 39 Gripen is designed for 10–20 min roadside turnaround by a small conscript crew; F-35A needs 45 min at a proper facility. This is also the hook for the planned Gripen `jas39` unit type (`dispersed_basing: true`).
+- [x] **Escort AI improvements** — threat-axis positioning (escort interposes on bearing from nearest enemy air); proactive threat intercept (escort breaks away to INTERCEPT when charge comes under fire); multi-escort coordination not yet implemented.
+- [x] **EMCON AI** — SAM batteries start passive (emcon=False) and activate only when a threat enters weapon_km×1.2 range; stealth aircraft (stealth_emcon=true) go radar-silent when data-link network provides coverage and reactivate when intercepting; EMCON bootstrap in load_scenario() ensures correct initial state.
 - [ ] **Base inventory / supply chain** — each objective carries per-type stores: fuel tonnes, AA/AG/AS munition counts; air/naval units consume from that pool when rearming; a unit can refuel at a base that has fuel but is out of a specific weapon type and will rearm incompletely; supply convoys or airlifts replenish bases over time; captures transfer (partial) remaining stores to the capturing side; adds strategic layer where destroying depots degrades enemy sortie rate. The loadout selection window already exists in the sim — the stores constraint just limits which loadouts are available at each base (e.g. Finnish base may have AMRAAMs but not Meteors; Estonian coastal base may have no anti-ship stores at all).
 - [ ] **Territorial boundaries + airspace / EEZ respecting** — each `country` in the theater defines a territory polygon (airspace + 12nm territorial sea + 200nm EEZ). In the builder and sim overlay, these are drawn as a toggleable layer alongside sensor/weapon rings. AI routing constraint: units do not enter neutral-country territory unless they have an active objective inside that territory; route planning steers around the border the same way it steers around coastlines. Naval units respect EEZ, air units respect airspace.
 - [ ] **Neutrality-to-belligerent escalation** — each neutral country tracks an `outrage` score (0–100). Score increments: overflying their territory without objective (+5/incident), conducting combat in their airspace (+25), attacking their assets (+50), bombing their cities (+75). When `outrage >= 100` the country joins the coalition opposite the offending side; if both sides have offended, the country joins neither and activates its own SAMs/coast-defence. Requires: country definitions with territory polygons stored in theater JSON; `country_status` dict in SimulationEngine updated each tick; `coalition_change` event in log. Edge cases: attacked by two coalitions → remains non-aligned but hostile to both; scenario can mark countries as `forced_neutral: true` (Sweden/Finland if not at war) to prevent automatic joining.
+
+---
+
+### Phase 2.5 — Unified Entity Model ⬜
+
+Pull forward if the current Unit/Missile split becomes a scalability bottleneck — e.g. when adding loitering munitions, sea drones with payloads, or carrier air wings.
+
+**The problem:** `Unit` (persistent platform) and `Missile` (fire-and-forget munition) are separate models. This breaks down for:
+- **Loitering munitions** (Shahed-136, Switchblade, Hero-120): navigate autonomously for minutes–hours, then dive like a missile. Not really a missile (too long-lived, has navigation AI) and not really a unit (consumed on contact).
+- **Sea drones** (Magura V5 USV): loiters, can carry a small SAM payload, detonates on impact. Is it a unit or a missile?
+- **Carrier air wings**: a CVN carries F/A-18s (units) which themselves carry missiles. The carrier is a unit carrying units — not currently modelled.
+- **UCAVs**: loyal wingman acts like a fighter but is expendable and could dive like a kamikaze if damaged.
+
+**Proposed unified `Entity` model** — every in-sim object shares one base:
+
+| Property | Aircraft | Ship | Cruise Missile | Loitering Munition | Sea Drone |
+|---|---|---|---|---|---|
+| `entity_class` | air | naval | air | air | naval |
+| `lifespan_ticks` | ∞ | ∞ | 5–20 | 100–500 | ∞ |
+| `detonate_on_impact` | false | false | true | true | true |
+| `carried_by` | carrier_id | — | firer_id | firer_id | — |
+| `can_carry` | [] | [fighter] | [] | [] | [camm] |
+
+**Migration path (pick up in order):**
+- [ ] `loitering_munition` unit_class with `lifespan_ticks` and `detonate_on_impact: true` — covers Shahed/Switchblade without full merge; uses existing ai.py navigation
+- [ ] `usv_strike` naval unit_class that detonates like a missile; has own magazines (e.g. 2× SAM)
+- [ ] Merge `Unit` and `Missile` into `Entity`; `Missile` becomes `Entity` with short `lifespan_ticks`
+- [ ] Carrier spawning: `Entity` with `can_carry` launches child entities on mission assignment; recovers them on RTB
+- [ ] `ucav_attritable` air unit_class: acts like a fighter but `expendable: true` → AI may assign it as a kamikaze if crippled
 
 ---
 
@@ -129,6 +161,20 @@ Status markers: ✅ done · 🔄 in progress · ⬜ not started
 - [ ] PyTorch MPS backend for weight updates (Apple Silicon GPU, never CUDA)
 - [ ] Visible improvement: re-running the same scenario produces qualitatively different tactics
 - [ ] Requires: `torch` (mps device) in sim/requirements.txt
+
+---
+
+### Phase 5 — Procurement Budget & Force Composition ⬜
+
+Design question: what does a given budget actually buy you, and does a drone-heavy navy beat a frigate-heavy one in a Baltic scenario? Assign a side a fixed procurement budget and let the scenario builder spend it. Run the same scenario with different force compositions and compare outcomes.
+
+- [ ] **Unit procurement cost** — `unit_cost_musd` field per unit type in `unit_types.json` (million USD, rough open-source estimates). Examples: F-35A ~80 M$, JAS 39E ~70 M$, Su-35S ~65 M$, Arleigh Burke DDG ~2 500 M$, FDI frigate ~1 500 M$, Visby corvette ~185 M$, Bayraktar TB3-class UCAV ~5 M$, Loyal Wingman-class ~3 M$, Type 212A sub ~500 M$, S-400 battery ~400 M$.
+- [ ] **Weapon loadout cost** — `cost_musd` per weapon in `weapon_library` (total unit cost should include one full war-load). Loaded cost = base unit + loadout cost delta (e.g. 8×Meteor adds ~64 M$, 32×SM-6 adds ~1 000 M$). Makes loadout choice financially meaningful.
+- [ ] **Scenario budget mode** — optional `"budget": {"blue": 5000, "red": 5000}` (M$) field in scenario JSON. When present, builder enforces a running spend total per side and prevents placing units that exceed the remaining budget.
+- [ ] **Budget UI in Scenario Builder** — side-panel budget bar showing total allocated vs remaining per side; unit picker shows cost per unit next to the type name; placing a unit deducts the cost; removing it refunds; loadout changes update the delta in real time.
+- [ ] **Force comparison mode** — save multiple scenario variants (same objectives, same budget, different force compositions) and replay all of them back-to-back; after-action summary shows win rate, objective hold time, unit survival per variant. Primary tool for answering "drone swarm vs FDI frigate" questions.
+- [ ] **Future-force types** — add low-cost autonomous categories to `unit_types.json`: `ucav_attritable` (Loyal Wingman-class, ~3 M$), `usv_strike` (surface drone, ~2 M$), `uuv_torpedo` (underwater drone, ~5 M$), `loitering_munition_battery` (Shahed/Switchblade equivalent, ~0.5 M$/unit). These should have low HP, low RCS, and be available in large swarms within the same budget envelope as a handful of manned platforms.
+- [ ] **Budget-aware Commander AI** — in future-force scenarios, Commander may dynamically reconstitute lost cheap units from a reserve pool (simulating production capacity) rather than treating every loss as permanent; manned platforms never reconstitute.
 
 ## Unit Types and Combat Capabilities
 

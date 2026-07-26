@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { useSimStore } from '../store/simStore';
 import type { MissionType, WsOutMessage } from '../types';
+import { WeaponChips } from './WeaponChips';
 
 const SIDE_COLOR = { blue: '#4488ff', red: '#ff4444' };
 
@@ -168,6 +169,11 @@ export function UnitPanel({ onSend }: UnitPanelProps) {
                     );
                   })}
                 </div>
+              )}
+
+              {/* Weapon ring selector */}
+              {unit.weapons?.length > 0 && (
+                <WeaponChips weapons={unit.weapons} simMode={true} />
               )}
 
               {/* Loadout picker — shown for multi-loadout units */}

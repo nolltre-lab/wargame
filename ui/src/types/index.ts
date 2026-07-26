@@ -47,6 +47,7 @@ export interface Unit {
   loadout_selection_ticks_left: number;
   pending_loadout: string | null;
   loadout_presets: string[];
+  weapons: WeaponInfo[];   // per-weapon breakdown for ring selector (sorted by range desc)
   data_link: boolean;
   is_surveillance: boolean;
   sensor_arc_deg: number | null;
@@ -68,15 +69,26 @@ export interface Objective {
 
 export type Coalitions = { blue: string[]; red: string[] };
 
+export interface WeaponInfo {
+  key: string;
+  label: string;
+  range_km: number;
+  count: number;  // rounds remaining; -1 if not tracked (builder mode)
+  category: string;  // "aa" | "ag" | "as" | "gun"
+  target_classes: string[];
+}
+
 export interface SimMissile {
   id: string;
   firer_id: string;
   firer_name: string;
   target_id: string;
   target_name: string;
-  weapon_label: string;
+  weapon_label: string;   // human-readable name, e.g. "Meteor BVRAAM"
+  weapon_variant: string; // weapon library key, e.g. "meteor", "sm6", "kalibr"
+  missile_class: string;  // "cruise_missile" | "ballistic_missile" | "air_missile" | "torpedo" | ""
   side: Side;
-  ammo_type: string;  // "aa" | "ag" | "as"
+  ammo_type: string;  // "aa" | "ag" | "as" (derived from target class, drives routing)
   lat: number;
   lon: number;
   origin_lat: number;

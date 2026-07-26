@@ -6,10 +6,14 @@ from typing import Dict, List, Optional
 from .unit import Unit, Mission, MissionType, MissionStatus, UnitClass
 from .objective import Objective
 from .geo import haversine
-from .combat import UNIT_TYPE_LIB
+from .combat import UNIT_TYPE_LIB, count_for_ammo_class
 from . import ai as _ai_module
 
 REEVAL_INTERVAL = 5  # ticks between commander re-evaluations
+
+# Enemy unit within this km of a goal's objective counts as "under pressure".
+# When an objective is under pressure the commander adds 1 extra air slot.
+OBJECTIVE_PRESSURE_RADIUS_KM = 80.0
 
 # Default unit allocations when the goal spec omits a count.
 _DEFAULTS: Dict[str, Dict[str, int]] = {
@@ -59,14 +63,14 @@ def _set_pending_loadout_for_class(unit: Unit, ammo_class: str) -> None:
     """
     Set unit.pending_loadout to the preset that carries the most rounds of
     ammo_class (e.g. "as" for anti-ship, "aa" for air superiority).
-    Only updates if the unit has multiple presets and a better option exists.
+    Handles both named weapon keys (via count_for_ammo_class) and legacy aa/ag/as keys.
     Does NOT change the current loadout — takes effect at next rearm.
     """
     presets = UNIT_TYPE_LIB.get(unit.unit_type, {}).get("loadout_presets", {})
     if len(presets) < 2:
         return
-    best = max(presets, key=lambda k: presets[k].get("magazines", {}).get(ammo_class, 0))
-    if presets[best].get("magazines", {}).get(ammo_class, 0) > 0:
+    best = max(presets, key=lambda k: count_for_ammo_class(presets[k].get("magazines", {}), ammo_class))
+    if count_for_ammo_class(presets[best].get("magazines", {}), ammo_class) > 0:
         unit.pending_loadout = best
 
 
@@ -102,13 +106,36 @@ class Commander:
             if uc == UnitClass.AIR:
                 return m.type == MissionType.INTERCEPT
         elif t == "patrol":
-            return m.type == MissionType.AREA_PATROL
+            return m.type in (MissionType.AREA_PATROL, MissionType.ESCORT)
         elif t == "strike":
             if uc == UnitClass.AIR:
                 return m.type == MissionType.INTERCEPT
             if uc == UnitClass.NAVAL:
                 return m.type in (MissionType.PATROL, MissionType.INTERCEPT)
         return False
+
+    def _objective_under_pressure(
+        self,
+        goal: SideGoal,
+        units: Dict[str, Unit],
+        objectives: Dict[str, Objective],
+    ) -> bool:
+        """
+        True when an enemy unit is within OBJECTIVE_PRESSURE_RADIUS_KM of this
+        goal's objective.  Triggers an extra air-unit allocation in evaluate().
+        """
+        if not goal.objective_id:
+            return False
+        obj = objectives.get(goal.objective_id)
+        if obj is None:
+            return False
+        enemy_side = "red" if self.side == "blue" else "blue"
+        return any(
+            u for u in units.values()
+            if not u.destroyed
+            and u.side.value == enemy_side
+            and haversine(u.lat, u.lon, obj.lat, obj.lon) <= OBJECTIVE_PRESSURE_RADIUS_KM
+        )
 
     def _serves_any_goal(self, unit: Unit) -> bool:
         return any(self._serves_goal(unit, g) for g in self.goals)
@@ -117,7 +144,8 @@ class Commander:
         """Commander may redirect this unit (not in critical single-use state)."""
         if unit.destroyed or unit.rearming or unit.awaiting_loadout or unit.side.value != self.side:
             return False
-        if unit.mission is not None and unit.mission.type == MissionType.RTB:
+        # RTB and ESCORT are sticky — don't override a unit heading home or on explicit escort.
+        if unit.mission is not None and unit.mission.type in (MissionType.RTB, MissionType.ESCORT):
             return False
         return True
 
@@ -184,6 +212,11 @@ class Commander:
             ground_gap = goal.effective_ground() - sum(1 for u in serving if u.unit_class == UnitClass.GROUND)
             air_gap    = goal.effective_air()    - sum(1 for u in serving if u.unit_class == UnitClass.AIR)
             naval_gap  = goal.effective_naval()  - sum(1 for u in serving if u.unit_class == UnitClass.NAVAL)
+
+            # Threat priority: when an enemy force is near the objective, send one
+            # extra air unit as emergency reinforcement even if the slot looks filled.
+            if self._objective_under_pressure(goal, units, objectives):
+                air_gap = max(air_gap, 1)
 
             if ground_gap <= 0 and air_gap <= 0 and naval_gap <= 0:
                 continue

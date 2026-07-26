@@ -5,15 +5,15 @@ import math
 import random
 from pathlib import Path
 
-from .unit import Unit, Mission, MissionType, MissionStatus
+from .unit import Unit, Mission, MissionType, MissionStatus, UnitClass
 from .missile import Missile
 from .objective import Objective
 from .geo import haversine, bearing, destination
 from .ai import resolve_missions
 from .combat import (
     resolve_combat, build_detection_picture, default_hp, sensor_range,
-    weapon_range, valid_targets as unit_vtargets, UNIT_TYPE_LIB,
-    missile_detection_range,
+    weapon_range, valid_targets as unit_vtargets, UNIT_TYPE_LIB, WEAPON_LIB,
+    missile_detection_range, EFFECTIVENESS,
 )
 from .commander import Commander
 from . import terrain
@@ -119,6 +119,20 @@ class SimulationEngine:
         for side in ("blue", "red"):
             self.commanders[side].set_goals(goals_data.get(side, []))
 
+        # EMCON bootstrap: SAM/ground-intercept batteries start passive so they
+        # don't immediately illuminate on scenario load — the EMCON AI activates
+        # them reactively each tick when threats enter sensor range.
+        # Stealth aircraft start passive when not already on an intercept mission.
+        for _u in self.units.values():
+            _lib = UNIT_TYPE_LIB.get(_u.unit_type, {})
+            if _lib.get("intercept_capable", False) and _u.unit_class == UnitClass.GROUND:
+                _u.emcon = False
+            elif _lib.get("stealth_emcon", False) and _u.unit_class == UnitClass.AIR:
+                if not _u.mission or _u.mission.type != MissionType.INTERCEPT:
+                    _u.emcon = False
+            elif _lib.get("is_submarine", False):
+                _u.emcon = False   # submarines start passive/silent — no radar emissions
+
         self.missiles = {}
         self._recent_events = []
         self.tick_count = 0
@@ -127,12 +141,12 @@ class SimulationEngine:
     # Fuel burn defaults (% per tick) when not specified in unit_types.json
     _FUEL_MOVING = {"air": 1.5, "ground": 0.1, "naval": 0.2}
     _FUEL_IDLE   = {"air": 0.2, "ground": 0.02, "naval": 0.05}
-    _REARM_TICKS = {"air": 8,   "ground": 5,    "naval": 12}
+    _REARM_TICKS = {"air": 30, "ground": 30, "naval": 180}  # sim-minutes
 
     def tick(self) -> None:
         self._detection_picture = build_detection_picture(self.units)
 
-        events, ground_under_fire, new_missiles = resolve_combat(self.units)
+        events, ground_under_fire, new_missiles = resolve_combat(self.units, self.tick_duration)
         resource_events = self._burn_resources()
         for e in events + resource_events:
             if e["type"] in ("destroyed", "out_of_ammo", "low_fuel", "rtb_complete"):
@@ -156,7 +170,7 @@ class SimulationEngine:
                             haversine(pts[i][0], pts[i][1], pts[i + 1][0], pts[i + 1][1])
                             for i in range(len(pts) - 1)
                         )
-                        km_per_tick = m.speed_kmh / 60.0
+                        km_per_tick = m.speed_kmh * (self.tick_duration / 3600.0)
                         m.total_ticks = max(2, math.ceil(route_dist / km_per_tick))
                         m.ticks_remaining = m.total_ticks
                 except Exception:
@@ -192,7 +206,9 @@ class SimulationEngine:
 
         # Process in-flight missiles (advance → intercept check → impact)
         self._advance_missiles()
-        intercept_events = self._process_missile_intercepts()
+        intercept_events, new_interceptors = self._process_missile_intercepts()
+        for m in new_interceptors:
+            self.missiles[m.id] = m
         impact_events = self._apply_missile_impacts()
         for e in intercept_events + impact_events:
             e["tick"] = self.tick_count
@@ -215,9 +231,9 @@ class SimulationEngine:
                 if unit.loadout_selection_ticks_left == 0:
                     unit.awaiting_loadout = False
                     lib = UNIT_TYPE_LIB.get(unit.unit_type, {})
-                    unit.rearm_ticks_left = lib.get(
-                        "rearm_ticks", self._REARM_TICKS.get(unit.unit_class.value, 8)
-                    )
+                    base_rearm = lib.get("rearm_ticks", self._REARM_TICKS.get(unit.unit_class.value, 30))
+                    # rearm_ticks is in sim-minutes; scale to current tick resolution
+                    unit.rearm_ticks_left = max(1, round(base_rearm * 60.0 / self.tick_duration))
                     unit.rearming = True
                 continue  # no fuel burn during selection window
 
@@ -229,6 +245,7 @@ class SimulationEngine:
                 continue  # no fuel burn while being serviced
 
             lib = UNIT_TYPE_LIB.get(unit.unit_type, {})
+            tick_scale = self.tick_duration / 60.0  # burn rates calibrated at 60s tick
             was_above_20 = unit.fuel_pct > 20.0
             if unit.speed > 0:
                 base_burn = lib.get("fuel_burn_per_tick",
@@ -241,12 +258,12 @@ class SimulationEngine:
                         0.35 if unit.unit_class.value == "air" else
                         0.40 if unit.unit_class.value == "naval" else 1.0
                     )
-                    burn = base_burn * cruise_factor
+                    burn = base_burn * cruise_factor * tick_scale
                 else:
-                    burn = base_burn
+                    burn = base_burn * tick_scale
             else:
                 burn = lib.get("fuel_idle_per_tick",
-                               self._FUEL_IDLE.get(unit.unit_class.value, 0.1))
+                               self._FUEL_IDLE.get(unit.unit_class.value, 0.1)) * tick_scale
             unit.fuel_pct = max(0.0, unit.fuel_pct - burn)
 
             if was_above_20 and unit.fuel_pct <= 20.0:
@@ -381,23 +398,47 @@ class SimulationEngine:
                 if dist_this_tick >= dist_to_target:
                     missile.lat = missile.target_lat
                     missile.lon = missile.target_lon
-                    missile.ticks_remaining = 0
+                    if missile.damage > 0.0:
+                        missile.ticks_remaining = 0  # real missile: impact immediately
+                    else:
+                        # Visual-only (interceptor): freeze at target position, count down
+                        missile.ticks_remaining = max(0, missile.ticks_remaining - 1)
                 else:
                     hdg = bearing(missile.lat, missile.lon, missile.target_lat, missile.target_lon)
                     missile.heading = hdg
                     missile.lat, missile.lon = destination(missile.lat, missile.lon, hdg, dist_this_tick)
                     missile.ticks_remaining -= 1
 
-    def _process_missile_intercepts(self) -> List[dict]:
+    def _process_missile_intercepts(self) -> tuple[List[dict], List[Missile]]:
         """
-        SAM units and intercept-capable ships/fighters attempt to shoot down
-        in-flight enemy missiles they can detect within weapon range.
+        Defensive units attempt to shoot down in-flight enemy missiles using the
+        same weapon target_class + EFFECTIVENESS system as normal combat.
+
+        Each weapon in a unit's magazine lists which missile_class values it can
+        engage via its target_classes field (e.g. camm targets ["air","cruise_missile"]).
+        The EFFECTIVENESS table provides a base PK:
+            ("sam", "cruise_missile") = 0.80
+            ("gun", "cruise_missile") = 0.55
+        RCS and speed modifiers scale the final PK continuously.
+
+        Ammo is tracked per named weapon (shortest-range weapon that can reach is
+        selected first — minimum-sufficient ammo conservation).
+
+        A visual Missile entity (damage=0) flies from firer to intercept point for
+        at least 6 ticks so the launch is visible on the map at all speed settings.
         """
+        import uuid as _uuid
         events: List[dict] = []
+        new_interceptors: List[Missile] = []
         enemy_of: Dict[str, str] = {"blue": "red", "red": "blue"}
 
         for missile in list(self.missiles.values()):
             if missile.intercepted or missile.ticks_remaining <= 0:
+                continue
+            if not missile.missile_class:   # skip generic ground-attack and torpedo missiles
+                continue
+            # Torpedoes can only be defeated by countermeasures (not modelled yet)
+            if missile.missile_class == "torpedo":
                 continue
             interceptor_side = enemy_of[missile.side]
 
@@ -407,29 +448,103 @@ class SimulationEngine:
                 if unit.side.value != interceptor_side:
                     continue
                 lib = UNIT_TYPE_LIB.get(unit.unit_type, {})
-                if not lib.get("intercept_capable", False):
-                    continue
-                # Interceptor must have AA rounds
-                if unit.magazines and unit.magazines.get("aa", -1) == 0:
-                    continue
-                # Check if interceptor can detect the missile
+
+                # Detection gate: can this unit see the inbound missile?
                 det_range = missile_detection_range(unit, missile.altitude_m, missile.rcs)
                 dist = haversine(unit.lat, unit.lon, missile.lat, missile.lon)
                 if dist > det_range:
                     continue
-                # Check weapon range against airborne targets
-                w_range = weapon_range(unit, "air")
-                if dist > w_range:
-                    continue
-                # Probability of kill
-                base_pk: float = lib.get("intercept_pk", 0.5)
-                rcs_mod = min(1.0, (missile.rcs / 0.05) ** 0.25)  # harder to kill low-RCS
-                speed_mod = max(0.3, 1.0 - (missile.speed_kmh - 800) / 5000)  # harder vs fast
+
+                # ── Select minimum-sufficient named weapon ──────────────────────
+                # Pick the shortest-range weapon that (a) targets this missile_class
+                # and (b) can physically reach the missile.  Conserves long-range assets.
+                selected_key: str = ""
+                selected_w: dict = {}
+                best_range = float("inf")
+                has_named_intercept = False   # any named weapon capable of this missile class
+
+                for wname, count in (unit.magazines or {}).items():
+                    if wname not in WEAPON_LIB:
+                        continue
+                    w = WEAPON_LIB[wname]
+                    if missile.missile_class not in w.get("target_classes", []):
+                        continue
+                    has_named_intercept = True
+                    if count == 0:
+                        continue                # exhausted
+                    if w["range_km"] < dist:
+                        continue                # out of range
+                    if w["range_km"] < best_range:
+                        best_range = w["range_km"]
+                        selected_key = wname
+                        selected_w = w
+
+                # ── Generic fallback (fighters / legacy units with "aa" ammo) ──
+                use_generic = False
+                if not selected_key and not has_named_intercept:
+                    # No named intercept weapon — fall back to unit-level intercept_capable flag
+                    if not lib.get("intercept_capable", False):
+                        continue
+                    if unit.magazines and unit.magazines.get("aa", -1) == 0:
+                        continue
+                    gen_range = weapon_range(unit, "air")
+                    if dist > gen_range:
+                        continue
+                    use_generic = True
+                elif not selected_key:
+                    continue   # has named weapons but none can reach / all exhausted
+
+                # ── Consume ammo ───────────────────────────────────────────────
+                if use_generic:
+                    if unit.magazines and "aa" in unit.magazines:
+                        unit.magazines["aa"] = max(0, unit.magazines["aa"] - 1)
+                    weapon_class_for_pk = "sam"   # generic aa = SAM for PK lookup
+                    weapon_label = lib.get("loadout_presets", {}).get("aaw", {}).get("label", "SAM Interceptor")
+                    speed_kmh = float(lib.get("intercept_missile_speed_kmh", 4500))
+                else:
+                    unit.magazines[selected_key] = max(0, unit.magazines[selected_key] - 1)
+                    weapon_class_for_pk = selected_w.get("weapon_class", "sam")
+                    weapon_label = selected_w.get("label", selected_key.upper())
+                    speed_kmh = float(selected_w.get("speed_kmh", 4500))
+
+                # ── Create visible interceptor entity ──────────────────────────
+                km_per_tick = speed_kmh * (self.tick_duration / 3600.0)
+                total_ticks = max(6, math.ceil(dist / km_per_tick))   # ≥6 for visibility
+                new_interceptors.append(Missile(
+                    id=f"i_{_uuid.uuid4().hex[:8]}",
+                    firer_id=unit.id,
+                    firer_name=unit.name,
+                    target_id=missile.id,      # missile ID — won't match any unit
+                    target_name=f"{missile.firer_name} {missile.missile_class}",
+                    side=unit.side.value,
+                    ammo_type="aa",            # icon key: always "aa" for interceptors
+                    missile_class="",           # interceptors themselves aren't targets
+                    weapon_label=weapon_label,
+                    weapon_variant=selected_key,
+                    lat=unit.lat,
+                    lon=unit.lon,
+                    origin_lat=unit.lat,
+                    origin_lon=unit.lon,
+                    target_lat=missile.lat,
+                    target_lon=missile.lon,
+                    heading=bearing(unit.lat, unit.lon, missile.lat, missile.lon),
+                    speed_kmh=speed_kmh,
+                    altitude_m=9000.0,
+                    rcs=0.02,
+                    damage=0.0,                # interceptors cause no unit damage
+                    ticks_remaining=total_ticks,
+                    total_ticks=total_ticks,
+                ))
+
+                # ── PK roll using EFFECTIVENESS table ──────────────────────────
+                base_pk = EFFECTIVENESS.get((weapon_class_for_pk, missile.missile_class), 0.0)
+                if use_generic:
+                    base_pk = max(base_pk, lib.get("intercept_pk", 0.4))   # unit fallback
+                rcs_mod = min(1.0, (missile.rcs / 0.05) ** 0.25)
+                speed_mod = max(0.3, 1.0 - (missile.speed_kmh - 800) / 5000)
                 final_pk = base_pk * rcs_mod * speed_mod
                 if random.random() < final_pk:
                     missile.intercepted = True
-                    if unit.magazines and "aa" in unit.magazines:
-                        unit.magazines["aa"] = max(0, unit.magazines["aa"] - 1)
                     events.append({
                         "type": "missile_intercept",
                         "interceptor_id": unit.id,
@@ -440,8 +555,8 @@ class SimulationEngine:
                         "side": unit.side.value,
                         "tick": None,
                     })
-                    break  # missile destroyed
-        return events
+                    break   # one kill per inbound missile per tick
+        return events, new_interceptors
 
     def _apply_missile_impacts(self) -> List[dict]:
         """Apply damage for missiles that have reached their targets; remove completed missiles."""
@@ -452,9 +567,10 @@ class SimulationEngine:
                 continue
             if missile.ticks_remaining > 0:
                 continue
-            # Impact
+            # Impact — interceptor missiles (damage=0) targeting other missiles
+            # won't find a unit in self.units and are just removed silently.
             target = self.units.get(missile.target_id)
-            if target and not target.destroyed:
+            if target and not target.destroyed and missile.damage > 0:
                 target.hp = max(0.0, target.hp - missile.damage)
                 events.append({
                     "type": "engagement",
@@ -479,6 +595,7 @@ class SimulationEngine:
                         "side": target.side.value,
                         "tick": None,
                     })
+
             del self.missiles[mid]
         return events
 
@@ -584,6 +701,23 @@ class SimulationEngine:
             d["weapon_km"] = weapon_range(u)
             d["valid_targets"] = unit_vtargets(u)
             d["loadout_presets"] = list(UNIT_TYPE_LIB.get(u.unit_type, {}).get("loadout_presets", {}).keys())
+            # Per-weapon breakdown for the UI weapon-ring selector (sorted longest range first)
+            d["weapons"] = sorted(
+                [
+                    {
+                        "key": wname,
+                        "label": WEAPON_LIB[wname]["label"],
+                        "range_km": WEAPON_LIB[wname]["range_km"],
+                        "count": count,
+                        "category": WEAPON_LIB[wname].get("category", "ag"),
+                        "target_classes": WEAPON_LIB[wname].get("target_classes", []),
+                    }
+                    for wname, count in (u.magazines or {}).items()
+                    if wname in WEAPON_LIB
+                ],
+                key=lambda x: x["range_km"],
+                reverse=True,
+            )
             unit_states.append(d)
         return {
             "sim_time": self.sim_time.isoformat(),

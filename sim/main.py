@@ -96,6 +96,7 @@ async def start_sim(control: SimControl = SimControl()) -> dict:
     global sim_task
     if control.speed is not None:
         sim.speed_multiplier = control.speed
+        sim.tick_duration = float(control.speed)  # tick covers speed sim-seconds → interval = 1s
     if not sim.running:
         sim.running = True
         sim_task = asyncio.create_task(_run_sim())
@@ -113,7 +114,9 @@ async def pause_sim() -> dict:
 
 @app.post("/sim/speed/{multiplier}")
 async def set_speed(multiplier: float) -> dict:
-    sim.speed_multiplier = max(1.0, multiplier)
+    multiplier = max(1.0, multiplier)
+    sim.speed_multiplier = multiplier
+    sim.tick_duration = multiplier  # tick covers `multiplier` sim-seconds → interval = 1s always
     return {"speed": sim.speed_multiplier}
 
 
@@ -126,10 +129,18 @@ async def get_state() -> dict:
 
 @app.get("/unit-types")
 async def get_unit_types() -> dict:
-    """Return the full unit type capability library (omits the _comment entry)."""
+    """Return the full unit type capability library (omits _comment and weapon_library)."""
     with open(UNIT_TYPES_FILE) as f:
         data = json.load(f)
-    return {k: v for k, v in data.items() if not k.startswith("_")}
+    return {k: v for k, v in data.items() if not k.startswith("_") and k != "weapon_library"}
+
+
+@app.get("/weapon_library")
+async def get_weapon_library() -> dict:
+    """Return the named weapon library (key → specs with range_km, speed_kmh, etc.)."""
+    with open(UNIT_TYPES_FILE) as f:
+        data = json.load(f)
+    return data.get("weapon_library", {})
 
 
 @app.get("/scenarios")

@@ -26,4 +26,7 @@ class Missile(BaseModel):
     total_ticks: int
     intercepted: bool = False
     waypoints: List[Tuple[float, float]] = Field(default_factory=list)
-    weapon_label: str = ""  # e.g. "Anti-Ship (JSM)", "Air Superiority (Meteor)"
+    weapon_label: str = ""      # human-readable weapon name, e.g. "Meteor BVRAAM"
+    weapon_variant: str = ""    # weapon library key, e.g. "meteor", "sm6", "kalibr"
+    missile_class: str = ""     # target class used by intercept resolution:
+                                # "cruise_missile" | "ballistic_missile" | "air_missile" | "torpedo"

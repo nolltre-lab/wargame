@@ -171,8 +171,18 @@ def fuel_roundtrip_pct(
     return ticks * burn + BINGO_SAFETY_BUFFER_PCT
 
 
-# Distance at which surveillance units (AWACS/MPA) detect and flee from enemy air threats
+# Distance at which surveillance units detect and flee from enemy air threats
 SURVEILLANCE_FLEE_RANGE_KM = 200.0
+# Safety buffer added on top of enemy SAM weapon_km when computing safe orbit distance
+SURVEILLANCE_SAM_MARGIN_KM = 60.0
+
+# Missions from which an intercept-capable fighter can auto-scramble to INTERCEPT
+_SCRAMBLE_ELIGIBLE = frozenset({MissionType.PATROL, MissionType.AREA_PATROL})
+
+# SAM EMCON: activate radar when threat is within weapon_km × this factor
+_SAM_EMCON_ACTIVATION_FACTOR = 1.2
+# Passive detection fraction of sensor_km available when SAM radar is off (IR/acoustic/ESM)
+_SAM_PASSIVE_DETECT_FRACTION = 0.30
 
 # Offset distances for escort formation
 ESCORT_OFFSET_AIR_KM = 25.0    # air unit escorts: lateral separation from charge
@@ -280,27 +290,166 @@ def _is_surveillance(unit: Unit) -> bool:
     return bool(UNIT_TYPE_LIB.get(unit.unit_type, {}).get("is_surveillance", False))
 
 
-def _flee_waypoints(unit: Unit, units: Dict[str, Unit]) -> List[Tuple[float, float]]:
+def _enemy_sam_threats(unit: Unit, all_units: Dict[str, Unit]) -> List[Unit]:
     """
-    If an airborne surveillance unit has enemy air within SURVEILLANCE_FLEE_RANGE_KM,
-    return a single waypoint 400 km away in the opposite direction.
-    Returns an empty list if no threat.
+    Enemy intercept-capable units (SAMs, AAW ships) whose weapon_km covers 'air' targets.
+    Used by surveillance standoff logic.
     """
     enemy_side = "red" if unit.side.value == "blue" else "blue"
-    threats = [
+    return [
+        u for u in all_units.values()
+        if not u.destroyed
+        and u.side.value == enemy_side
+        and UNIT_TYPE_LIB.get(u.unit_type, {}).get("intercept_capable", False)
+        and weapon_range(u, "air") > 0
+    ]
+
+
+def _surveillance_safe_orbit_center(
+    unit: Unit,
+    desired_lat: float,
+    desired_lon: float,
+    all_units: Dict[str, Unit],
+) -> Tuple[float, float]:
+    """
+    Pull a surveillance orbit center back to outside all enemy SAM envelopes.
+
+    If (desired_lat, desired_lon) is already safe, returns it unchanged.
+    Otherwise iterates over SAM threats and pushes the candidate point to the
+    safe standoff distance (weapon_km + SURVEILLANCE_SAM_MARGIN_KM) from each
+    threat in turn.  Multiple overlapping envelopes are resolved by iterating
+    until no violation remains (max 10 passes — converges quickly in practice).
+    """
+    safe_lat, safe_lon = desired_lat, desired_lon
+    threats = _enemy_sam_threats(unit, all_units)
+    if not threats:
+        return safe_lat, safe_lon
+
+    for _ in range(10):
+        pushed = False
+        for threat in threats:
+            safe_range = weapon_range(threat, "air") + SURVEILLANCE_SAM_MARGIN_KM
+            dist = haversine(safe_lat, safe_lon, threat.lat, threat.lon)
+            if dist < safe_range:
+                # Push the orbit center radially outward from this threat
+                hdg = bearing(threat.lat, threat.lon, safe_lat, safe_lon)
+                if dist < 1.0:
+                    hdg = bearing(threat.lat, threat.lon, unit.lat, unit.lon)
+                safe_lat, safe_lon = destination(threat.lat, threat.lon, hdg, safe_range)
+                pushed = True
+        if not pushed:
+            break
+
+    return safe_lat, safe_lon
+
+
+def _flee_waypoints(unit: Unit, units: Dict[str, Unit]) -> List[Tuple[float, float]]:
+    """
+    If a surveillance unit is threatened, return a waypoint at a safe distance.
+
+    Checks two threat categories:
+      1. Enemy air within SURVEILLANCE_FLEE_RANGE_KM  (existing logic)
+      2. Enemy intercept-capable SAMs / AAW ships whose weapon_km reaches this position
+         (new) — the unit flees to weapon_km + SURVEILLANCE_SAM_MARGIN_KM from the threat
+
+    For SAM threats the flee point is computed from the worst threat's position so
+    the aircraft ends up at a tactically correct standoff, not an arbitrary 400 km offset.
+    """
+    enemy_side = "red" if unit.side.value == "blue" else "blue"
+
+    air_threats = [
         u for u in units.values()
         if not u.destroyed
         and u.side.value == enemy_side
         and u.unit_class == UnitClass.AIR
         and haversine(unit.lat, unit.lon, u.lat, u.lon) <= SURVEILLANCE_FLEE_RANGE_KM
     ]
-    if not threats:
+
+    sam_threats = [
+        u for u in _enemy_sam_threats(unit, units)
+        if haversine(unit.lat, unit.lon, u.lat, u.lon)
+           <= weapon_range(u, "air") + SURVEILLANCE_SAM_MARGIN_KM
+    ]
+
+    if not air_threats and not sam_threats:
         return []
-    clat = sum(t.lat for t in threats) / len(threats)
-    clon = sum(t.lon for t in threats) / len(threats)
+
+    if sam_threats:
+        # Flee from the SAM with the longest reach that currently covers this position
+        worst = max(sam_threats, key=lambda u: weapon_range(u, "air"))
+        safe_range = weapon_range(worst, "air") + SURVEILLANCE_SAM_MARGIN_KM
+        dist_to_worst = haversine(unit.lat, unit.lon, worst.lat, worst.lon)
+        escape_hdg = bearing(worst.lat, worst.lon, unit.lat, unit.lon) if dist_to_worst > 1.0 \
+                     else bearing(worst.lat, worst.lon, unit.lat, unit.lon)
+        flee_lat, flee_lon = destination(worst.lat, worst.lon, escape_hdg, safe_range + 30.0)
+        return [(flee_lat, flee_lon)]
+
+    # Air threats only — flee 400 km away from their centroid
+    clat = sum(t.lat for t in air_threats) / len(air_threats)
+    clon = sum(t.lon for t in air_threats) / len(air_threats)
     flee_hdg = (bearing(unit.lat, unit.lon, clat, clon) + 180.0) % 360.0
     flee_lat, flee_lon = destination(unit.lat, unit.lon, flee_hdg, 400.0)
     return [(flee_lat, flee_lon)]
+
+
+def _update_emcon(
+    unit: Unit,
+    units: Dict[str, Unit],
+    network_ids: Dict[str, set],
+    gci_ids: Dict[str, set],
+) -> None:
+    """
+    Adjust unit.emcon each tick for EMCON-managed unit types.
+
+    Stealth aircraft (stealth_emcon=True): go radar-silent when the data-link or
+    GCI network already provides a target picture, reducing ESM detectability.
+    Revert to active when intercepting (own fire-control radar needed for BVR).
+
+    SAM batteries (intercept_capable=True, GROUND class): stay radar-silent until
+    a threat closes to within weapon range, denying SEAD aircraft an ESM target
+    until the SAM commits to an engagement.  Uses network+GCI picture plus own
+    passive sensors (IR/acoustic/ESM at _SAM_PASSIVE_DETECT_FRACTION of radar range).
+    """
+    lib = UNIT_TYPE_LIB.get(unit.unit_type, {})
+    if not lib:
+        return
+
+    side = unit.side.value
+    enemy_side = "red" if side == "blue" else "blue"
+
+    # ── Stealth aircraft ──────────────────────────────────────────────────────
+    if lib.get("stealth_emcon", False) and unit.unit_class == UnitClass.AIR and unit.airborne:
+        has_net = bool(network_ids.get(side) or gci_ids.get(side))
+        is_intercepting = unit.mission is not None and unit.mission.type == MissionType.INTERCEPT
+        unit.emcon = is_intercepting or not has_net
+        return
+
+    # ── SAM batteries ─────────────────────────────────────────────────────────
+    if lib.get("intercept_capable", False) and unit.unit_class == UnitClass.GROUND:
+        w_km = weapon_range(unit, "air")
+        if w_km <= 0:
+            return
+        activation_range = w_km * _SAM_EMCON_ACTIVATION_FACTOR
+
+        all_known = network_ids.get(side, set()) | gci_ids.get(side, set())
+        threat_via_net = any(
+            units[eid].unit_class == UnitClass.AIR
+            and not units[eid].destroyed
+            and haversine(unit.lat, unit.lon, units[eid].lat, units[eid].lon) <= activation_range
+            for eid in all_known
+            if eid in units and units[eid].side.value == enemy_side
+        )
+
+        passive_range = sensor_range(unit) * _SAM_PASSIVE_DETECT_FRACTION
+        threat_via_passive = any(
+            u for u in units.values()
+            if not u.destroyed
+            and u.side.value == enemy_side
+            and u.unit_class == UnitClass.AIR
+            and haversine(unit.lat, unit.lon, u.lat, u.lon) <= passive_range
+        )
+
+        unit.emcon = threat_via_net or threat_via_passive
 
 
 _MAG_TO_TARGET_CLASS: Dict[str, str] = {"aa": "air", "ag": "ground", "as": "naval"}
@@ -738,6 +887,43 @@ def resolve_missions(
                 unit.speed = unit.max_speed
                 continue  # skip normal mission waypoint logic this tick
 
+        # ── Scramble: intercept-capable fighters auto-engage detected enemy air ──
+        # Triggers from holding orbit (no mission), CAP patrol, or area patrol.
+        # Bypasses the 5-tick commander cycle for an immediate reactive response.
+        # Does NOT trigger for surveillance aircraft (they flee instead).
+        _slib = UNIT_TYPE_LIB.get(unit.unit_type, {})
+        if (unit.unit_class == UnitClass.AIR
+                and unit.airborne
+                and not _is_surveillance(unit)
+                and unit.fuel_pct > 0.0
+                and unit.magazines.get("aa", 0) > 0
+                and _slib.get("intercept_capable", False)
+                and (cur_m is None or cur_m.type in _SCRAMBLE_ELIGIBLE)):
+            _enemy_side_s = "red" if unit.side.value == "blue" else "blue"
+            _net_known = network_ids.get(unit.side.value, set()) | gci_ids.get(unit.side.value, set())
+            for _candidate in units.values():
+                if (_candidate.destroyed
+                        or _candidate.side.value != _enemy_side_s
+                        or _candidate.unit_class != UnitClass.AIR
+                        or not _candidate.airborne):
+                    continue
+                _dist_c = haversine(unit.lat, unit.lon, _candidate.lat, _candidate.lon)
+                # Scramble on own-sensor detection, or if network picture shows a threat
+                # within own sensor range (GCI extends reach without replacing own radar).
+                if (_dist_c <= unit_detection_range(unit, _candidate)
+                        or (_candidate.id in _net_known and _dist_c <= sensor_range(unit))):
+                    unit.mission = Mission(type=MissionType.INTERCEPT, status=MissionStatus.EN_ROUTE)
+                    unit.waypoints = []
+                    unit.speed = unit.max_speed
+                    events.append({
+                        "type": "scramble",
+                        "unit_id": unit.id,
+                        "unit_name": unit.name,
+                        "side": unit.side.value,
+                        "tick": None,
+                    })
+                    break  # mission set — INTERCEPT handler runs immediately below
+
         m = unit.mission
         if m is None:
             # Airborne air units with no mission fly a tight holding orbit (if they have fuel)
@@ -783,8 +969,57 @@ def resolve_missions(
                 continue  # mission not fully specified
             radius = PATROL_RADIUS_KM[unit.unit_class.value]
             if not unit.waypoints:
+                center_lat, center_lon = m.patrol_lat, m.patrol_lon
+
+                if _is_surveillance(unit):
+                    # Pull orbit center outside enemy SAM envelopes so the aircraft
+                    # never flies into a threat envelope chasing its patrol point.
+                    center_lat, center_lon = _surveillance_safe_orbit_center(
+                        unit, center_lat, center_lon, units
+                    )
+
+                    # Orient bi-cone patrol so the fore/aft dead zone faces away from
+                    # the highest-value threat area (enemy SAMs / territory).
+                    # We pick a patrol circuit start that puts the aircraft broadside
+                    # to the threat bearing, maximising coverage of the threat area.
+                    lib = UNIT_TYPE_LIB.get(unit.unit_type, {})
+                    if lib.get("sensor_bi_cone"):
+                        sam_list = _enemy_sam_threats(unit, units)
+                        if sam_list:
+                            # Bearing from orbit center to the nearest enemy SAM
+                            nearest_sam = min(
+                                sam_list,
+                                key=lambda u: haversine(center_lat, center_lon, u.lat, u.lon),
+                            )
+                            threat_brng = bearing(
+                                center_lat, center_lon,
+                                nearest_sam.lat, nearest_sam.lon,
+                            )
+                            # Start the patrol leg perpendicular to threat bearing
+                            # so the aircraft immediately faces broadside to the threat.
+                            perp_hdg = (threat_brng + 90.0) % 360.0
+                            first_wp = destination(center_lat, center_lon, perp_hdg, radius)
+                            # Build rest of circuit from that starting waypoint
+                            circuit = _routed_patrol_circuit(
+                                unit, center_lat, center_lon, radius, neutral_countries
+                            )
+                            # Rotate circuit so it starts closest to first_wp
+                            if circuit:
+                                best_i = min(
+                                    range(len(circuit)),
+                                    key=lambda i: haversine(
+                                        first_wp[0], first_wp[1],
+                                        circuit[i][0], circuit[i][1],
+                                    ),
+                                )
+                                circuit = circuit[best_i:] + circuit[:best_i]
+                            unit.waypoints = circuit
+                            unit.speed = _transit_speed(unit)
+                            m.status = MissionStatus.ON_STATION
+                            continue
+
                 unit.waypoints = _routed_patrol_circuit(
-                    unit, m.patrol_lat, m.patrol_lon, radius, neutral_countries
+                    unit, center_lat, center_lon, radius, neutral_countries
                 )
                 unit.speed = _transit_speed(unit)
                 m.status = MissionStatus.ON_STATION
@@ -850,14 +1085,52 @@ def resolve_missions(
         elif m.type == MissionType.ESCORT:
             charge = units.get(m.target_unit_id or "")
             if charge is None or charge.destroyed:
-                # Escort target gone — hold position
                 m.status = MissionStatus.ON_STATION
                 unit.speed = 0.0
                 unit.waypoints = []
             else:
-                # Position on the left flank of the charge at offset_km separation
+                _escort_lib = UNIT_TYPE_LIB.get(unit.unit_type, {})
+                _enemy_side_e = "red" if unit.side.value == "blue" else "blue"
+
+                # Proactive threat intercept: if charge is under active air fire and
+                # this escort can engage, break away to INTERCEPT immediately.
+                if (charge.id in under_fire
+                        and unit.unit_class == UnitClass.AIR
+                        and unit.airborne
+                        and unit.magazines.get("aa", 0) > 0
+                        and _escort_lib.get("intercept_capable", False)):
+                    unit.mission = Mission(type=MissionType.INTERCEPT, status=MissionStatus.EN_ROUTE)
+                    unit.waypoints = []
+                    unit.speed = unit.max_speed
+                    events.append({
+                        "type": "escort_scramble",
+                        "unit_id": unit.id,
+                        "unit_name": unit.name,
+                        "charge_id": charge.id,
+                        "charge_name": charge.name,
+                        "side": unit.side.value,
+                        "tick": None,
+                    })
+                    continue  # INTERCEPT picks up on next tick
+
+                # Threat-axis positioning: escort interposes between the charge and the
+                # nearest known enemy air unit, rather than always holding the left flank.
                 offset_km = ESCORT_OFFSET_AIR_KM if unit.unit_class == UnitClass.AIR else ESCORT_OFFSET_NAVAL_KM
-                flank_bearing = (charge.heading + 270.0) % 360.0  # left-flank offset
+                _air_threats_e = [
+                    u for u in units.values()
+                    if not u.destroyed
+                    and u.side.value == _enemy_side_e
+                    and u.unit_class == UnitClass.AIR
+                ]
+                if _air_threats_e:
+                    _nearest_threat_e = min(
+                        _air_threats_e,
+                        key=lambda t: haversine(charge.lat, charge.lon, t.lat, t.lon),
+                    )
+                    flank_bearing = bearing(charge.lat, charge.lon, _nearest_threat_e.lat, _nearest_threat_e.lon)
+                else:
+                    flank_bearing = (charge.heading + 270.0) % 360.0  # default: left-flank
+
                 ideal_lat, ideal_lon = destination(charge.lat, charge.lon, flank_bearing, offset_km)
                 dist_to_ideal = haversine(unit.lat, unit.lon, ideal_lat, ideal_lon)
                 on_station_r = ON_STATION_RADIUS_KM[unit.unit_class.value] * 2.0
@@ -865,12 +1138,10 @@ def resolve_missions(
                 if dist_to_ideal <= on_station_r:
                     m.status = MissionStatus.ON_STATION
                     if unit.unit_class == UnitClass.AIR:
-                        # Orbit in a tight CAP pattern centred on the escort position
                         if not unit.waypoints:
                             unit.waypoints = _patrol_circuit(ideal_lat, ideal_lon, HOLDING_RADIUS_KM)
                             unit.speed = _transit_speed(unit)
                     else:
-                        # Naval escort: maintain position matching the charge
                         unit.waypoints = [(ideal_lat, ideal_lon)]
                         unit.speed = min(_transit_speed(unit), max(charge.speed, _transit_speed(unit) * 0.3))
                 else:
@@ -941,5 +1212,12 @@ def resolve_missions(
             if not unit.waypoints:
                 unit.waypoints = _patrol_circuit(unit.lat, unit.lon, HOLDING_RADIUS_KM)
             unit.speed = _transit_speed(unit)
+
+    # ── EMCON management ─────────────────────────────────────────────────────
+    # Runs after all mission/altitude decisions so stealth aircraft can override
+    # the emcon=True set by _set_altitude_phase("cruise") when appropriate.
+    for unit in units.values():
+        if not unit.destroyed and not unit.rearming and not unit.awaiting_loadout:
+            _update_emcon(unit, units, network_ids, gci_ids)
 
     return events

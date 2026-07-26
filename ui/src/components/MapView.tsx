@@ -7,7 +7,7 @@ import {
   circlePolygon, conePolygon, lineFeature,
   emptyFC, type RingFeature, type LineFeature,
 } from '../lib/geo';
-import { loadSidcImage } from '../lib/milsymbol';
+import { loadSidcImage, sidcForUnit } from '../lib/milsymbol';
 
 const MAP_STYLE = 'https://demotiles.maplibre.org/style.json';
 const INITIAL_CENTER: [number, number] = [26.5, 58.8];
@@ -54,17 +54,23 @@ function sensorRings(units: Unit[], show: boolean, sel: string | null): MapData 
   return md({ type: 'FeatureCollection', features: feats });
 }
 
-function weaponRings(units: Unit[], tgt: 'air' | 'surface', show: boolean, sel: string | null): MapData {
+function weaponRings(
+  units: Unit[], tgt: 'air' | 'surface', show: boolean,
+  sel: string | null, selWeaponRange?: number | null,
+): MapData {
   const feats: RingFeature[] = [];
   for (const u of units) {
-    if (u.destroyed || u.weapon_km <= 0) continue;
+    if (u.destroyed) continue;
     const isSel = u.id === sel;
     if (!show && !isSel) continue;
     const can = tgt === 'air'
       ? u.valid_targets.includes('air')
       : u.valid_targets.includes('ground') || u.valid_targets.includes('naval');
     if (!can) continue;
-    const f = circlePolygon(u.lat, u.lon, u.weapon_km);
+    // For selected unit, override with the chosen weapon's range (if any)
+    const range = (isSel && selWeaponRange != null) ? selWeaponRange : u.weapon_km;
+    if (range <= 0) continue;
+    const f = circlePolygon(u.lat, u.lon, range);
     f.properties = { side: u.side, selected: isSel };
     feats.push(f);
   }
@@ -79,7 +85,7 @@ function unitFC(units: Unit[]): MapData {
       geometry: { type: 'Point', coordinates: [u.lon, u.lat] },
       properties: {
         id: u.id, name: u.name, side: u.side,
-        icon_id: `ms-${u.sidc}`,
+        icon_id: `ms-${sidcForUnit(u.unit_type, u.side)}`,
         destroyed: u.destroyed,
       },
     })),
@@ -238,18 +244,7 @@ function buildTerritoryFC(raw: GeoJsonFC | null, objectives: Objective[], show: 
 
 // ─── Position interpolation ───────────────────────────────────────────────────
 
-// Spherical destination point given start, bearing, and distance.
-// Same formula as the Python geo.destination() used by the sim.
-function destPoint(lat: number, lon: number, bearingDeg: number, distKm: number): [number, number] {
-  const R = 6371;
-  const d = distKm / R;
-  const b = bearingDeg * (Math.PI / 180);
-  const φ1 = lat * (Math.PI / 180);
-  const λ1 = lon * (Math.PI / 180);
-  const φ2 = Math.asin(Math.sin(φ1) * Math.cos(d) + Math.cos(φ1) * Math.sin(d) * Math.cos(b));
-  const λ2 = λ1 + Math.atan2(Math.sin(b) * Math.sin(d) * Math.cos(φ1), Math.cos(d) - Math.sin(φ1) * Math.sin(φ2));
-  return [φ2 * (180 / Math.PI), λ2 * (180 / Math.PI)];
-}
+
 
 // ─── Component ────────────────────────────────────────────────────────────────
 
@@ -278,27 +273,13 @@ export function MapView({ rings }: MapViewProps) {
   const allMissiles = useSimStore(s => s.missiles);
   const objectives = useSimStore(s => s.objectives);
   const selectedUnitId = useSimStore(s => s.selectedUnitId);
+  const selectedWeaponRange = useSimStore(s => s.selectedWeaponRange);
   const selectUnit = useSimStore(s => s.selectUnit);
   const selectedMissileId = useSimStore(s => s.selectedMissileId);
   const selectMissile = useSimStore(s => s.selectMissile);
-  const running = useSimStore(s => s.running);
-  const lastTickRealTime = useSimStore(s => s.last_tick_real_time);
-  const tickDurationS = useSimStore(s => s.tick_duration_s);
-  const speedMultiplier = useSimStore(s => s.speed_multiplier);
-
   // Keep objectives ref current so popup click handler reads fresh controlling_side
   objectivesRef.current = objectives;
 
-  // Refs updated each render so the animation loop always reads current values
-  // without needing to restart when they change.
-  const animUnitsRef = useRef<Unit[]>([]);
-  const animMissilesRef = useRef<SimMissile[]>([]);
-  const animSelUnitRef = useRef<string | null>(null);
-  const animSelMissileRef = useRef<string | null>(null);
-  const animRunningRef = useRef(false);
-  const animLastTickRef = useRef(0);
-  const animTickDurRef = useRef(60);
-  const animSpeedRef = useRef(1);
 
   // Fetch territory polygons once (cached by browser)
   useEffect(() => {
@@ -324,14 +305,6 @@ export function MapView({ rings }: MapViewProps) {
   }, [allMissiles, perspective, blueDetectedMissiles, redDetectedMissiles]);
 
   // Sync animation refs every render (animation loop reads these without re-subscribing)
-  animUnitsRef.current = units;
-  animMissilesRef.current = missiles;
-  animSelUnitRef.current = selectedUnitId;
-  animSelMissileRef.current = selectedMissileId;
-  animRunningRef.current = running;
-  animLastTickRef.current = lastTickRealTime;
-  animTickDurRef.current = tickDurationS;
-  animSpeedRef.current = speedMultiplier;
 
   // ── Map init ───────────────────────────────────────────────────────────────
   useEffect(() => {
@@ -535,17 +508,17 @@ export function MapView({ rings }: MapViewProps) {
     const sd = (id: string, data: MapData) =>
       (map.getSource(id) as maplibregl.GeoJSONSource)?.setData(data);
     sd('sensor-rings', sensorRings(units, rings.sensor, selectedUnitId));
-    sd('air-rings',    weaponRings(units, 'air', rings.airWeapon, selectedUnitId));
-    sd('srf-rings',    weaponRings(units, 'surface', rings.surfaceWeapon, selectedUnitId));
+    sd('air-rings',    weaponRings(units, 'air', rings.airWeapon, selectedUnitId, selectedWeaponRange));
+    sd('srf-rings',    weaponRings(units, 'surface', rings.surfaceWeapon, selectedUnitId, selectedWeaponRange));
     sd('territory',    buildTerritoryFC(territoriesRaw, objectives, rings.territory));
-  }, [mapReady, units, rings, selectedUnitId, territoriesRaw, objectives]);
+  }, [mapReady, units, rings, selectedUnitId, selectedWeaponRange, territoriesRaw, objectives]);
 
   // ── Unit icon image loading (async; position rendering is in the anim loop) ─
   useEffect(() => {
     const map = mapRef.current;
     if (!mapReady || !map || units.length === 0) return;
     const dpr = Math.ceil(window.devicePixelRatio || 1);
-    const needLoad = [...new Set(units.map(u => u.sidc))].filter(s => !loadedRef.current.has(s));
+    const needLoad = [...new Set(units.map(u => sidcForUnit(u.unit_type, u.side)))].filter(s => !loadedRef.current.has(s));
     if (needLoad.length === 0) return;
     Promise.all(
       needLoad.map(sidc =>
@@ -600,56 +573,18 @@ export function MapView({ rings }: MapViewProps) {
     });
   }, [mapReady, objectives]);
 
-  // ── 60fps animation loop — interpolates unit + missile positions between ticks ─
-  // Reads exclusively from refs so it never needs to restart on state changes.
+  // ── Map data update — fires whenever tick state or selection changes ──────────
   useEffect(() => {
-    if (!mapReady) return;
-    let raf: number;
-    const frame = () => {
-      const map = mapRef.current;
-      if (map) {
-        const u = animUnitsRef.current;
-        const m = animMissilesRef.current;
-        const selUnit = animSelUnitRef.current;
-        const selMissile = animSelMissileRef.current;
-
-        let iU = u;
-        let iM = m;
-
-        if (animRunningRef.current && animLastTickRef.current > 0) {
-          const elapsedRealS = (Date.now() - animLastTickRef.current) / 1000;
-          const elapsedSimS = Math.min(
-            elapsedRealS * animSpeedRef.current,
-            animTickDurRef.current * 0.98,
-          );
-          if (elapsedSimS > 0.01) {
-            iU = u.map(unit => {
-              if (unit.destroyed || unit.speed <= 0) return unit;
-              const [lat, lon] = destPoint(unit.lat, unit.lon, unit.heading, unit.speed * elapsedSimS / 3600);
-              return { ...unit, lat, lon };
-            });
-            iM = m.map(miss => {
-              if (miss.ticks_remaining <= 0) return miss;
-              const [lat, lon] = destPoint(miss.lat, miss.lon, miss.heading, miss.speed_kmh * elapsedSimS / 3600);
-              return { ...miss, lat, lon };
-            });
-          }
-        }
-
-        const sd = (id: string, data: MapData) =>
-          (map.getSource(id) as maplibregl.GeoJSONSource)?.setData(data);
-
-        sd('units', unitFC(iU));
-        sd('sel-unit', selectedFC(iU, selUnit));
-        sd('missile-head', missileHeadFC(iM));
-        sd('missile-trail', missileTrailFC(iM));
-        sd('missile-target-line', missileTargetLineFC(iM, iU, selMissile));
-      }
-      raf = requestAnimationFrame(frame);
-    };
-    raf = requestAnimationFrame(frame);
-    return () => cancelAnimationFrame(raf);
-  }, [mapReady]);
+    const map = mapRef.current;
+    if (!map || !mapReady) return;
+    const sd = (id: string, data: MapData) =>
+      (map.getSource(id) as maplibregl.GeoJSONSource)?.setData(data);
+    sd('units', unitFC(units));
+    sd('sel-unit', selectedFC(units, selectedUnitId));
+    sd('missile-head', missileHeadFC(missiles));
+    sd('missile-trail', missileTrailFC(missiles));
+    sd('missile-target-line', missileTargetLineFC(missiles, units, selectedMissileId));
+  }, [mapReady, units, missiles, selectedUnitId, selectedMissileId]);
 
   return <div ref={mapContainer} style={{ position: 'absolute', inset: 0 }} />;
 }

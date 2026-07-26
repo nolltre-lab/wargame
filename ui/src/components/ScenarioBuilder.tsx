@@ -1,7 +1,9 @@
 import { useState, useEffect, useCallback, useMemo } from 'react';
 import { BuilderMap } from './BuilderMap';
+import { BuilderUnitPanel } from './BuilderUnitPanel';
 import type { BuilderUnit, BuilderMission, MissionType, UnitTypeInfo, UnitClass, Objective, TheaterInfo } from '../types';
 import { sidcForUnit } from '../lib/milsymbol';
+import { useSimStore } from '../store/simStore';
 
 function nearestObjective(lat: number, lon: number, objs: Objective[], types: Objective['type'][]) {
   const candidates = objs.filter(o => types.includes(o.type));
@@ -46,7 +48,9 @@ interface Props {
 }
 
 export function ScenarioBuilder({ onExit }: Props) {
+  const setSelectedWeapon = useSimStore(s => s.setSelectedWeapon);
   const [unitTypes, setUnitTypes] = useState<Record<string, UnitTypeInfo>>({});
+  const [weaponLib, setWeaponLib] = useState<Record<string, { label: string; range_km: number; target_classes: string[]; category: string }>>({});
   const [theaters, setTheaters] = useState<TheaterInfo[]>([]);
   const [scenarios, setScenarios] = useState<string[]>([]);
   const [classFilter, setClassFilter] = useState<UnitClass | 'all'>('all');
@@ -87,11 +91,19 @@ export function ScenarioBuilder({ onExit }: Props) {
     return () => window.removeEventListener('keydown', handler);
   }, []);
 
+  // Clear weapon chip selection whenever the selected unit changes
+  useEffect(() => { setSelectedWeapon(null, null); }, [selectedId, setSelectedWeapon]);
+
   // ── Load unit type library + scenario list on mount ───────────────────────
   useEffect(() => {
     fetch(`${API}/unit-types`)
       .then(r => r.json())
       .then((data: Record<string, UnitTypeInfo>) => setUnitTypes(data))
+      .catch(console.error);
+
+    fetch(`${API}/weapon_library`)
+      .then(r => r.json())
+      .then(setWeaponLib)
       .catch(console.error);
 
     fetch(`${API}/scenarios`)
@@ -573,175 +585,6 @@ export function ScenarioBuilder({ onExit }: Props) {
             </div>
           )}
 
-          {/* Selected unit actions */}
-          {selectedId && (() => {
-            const sel = placedUnits.find(u => u.id === selectedId);
-            if (!sel) return null;
-            const typeInfo = unitTypes[sel.unit_type];
-            const presets = typeInfo?.loadout_presets ?? {};
-            const presetKeys = Object.keys(presets);
-            return (
-              <>
-              <div style={sectionHead('selected')} onClick={() => toggleSection('selected')}>
-                <span>UNIT CONFIG · {sel.name || typeInfo?.display_name || sel.unit_type}</span>
-                {chevron('selected')}
-              </div>
-              {!collapsed['selected'] && (
-              <div style={{ padding: '6px 12px', display: 'flex', flexDirection: 'column', gap: 4 }}>
-                {/* Airborne toggle for air units */}
-                {sel.unit_class === 'air' && (
-                  <div style={{ display: 'flex', gap: 4 }}>
-                    {([false, true] as const).map(val => (
-                      <button
-                        key={String(val)}
-                        onClick={() => {
-                          if (val === false) {
-                            const nearest = nearestAirbase(sel.lat, sel.lon, objectives, sel.side);
-                            if (!nearest) {
-                              alert(`No friendly or neutral airfields/bases for ${sel.side.toUpperCase()}. Add one first.`);
-                              return;
-                            }
-                            setPlacedUnits(prev => prev.map(u =>
-                              u.id === selectedId
-                                ? { ...u, airborne: false, lat: nearest.lat, lon: nearest.lon, home_base_lat: nearest.lat, home_base_lon: nearest.lon }
-                                : u
-                            ));
-                          } else {
-                            setPlacedUnits(prev => prev.map(u =>
-                              u.id === selectedId ? { ...u, airborne: true } : u
-                            ));
-                          }
-                        }}
-                        style={{
-                          flex: 1, padding: '4px',
-                          background: sel.airborne === val ? (val ? '#001a3a' : '#1a1000') : 'transparent',
-                          border: `1px solid ${sel.airborne === val ? (val ? '#4488ff' : '#ddaa22') : '#1e2e4a'}`,
-                          color: sel.airborne === val ? (val ? '#4488ff' : '#ddaa22') : '#4a6a8a',
-                          ...MONO, fontSize: 10, cursor: 'pointer', letterSpacing: 1,
-                        }}
-                      >
-                        {val ? '✈ AIRBORNE' : '⬛ GROUND'}
-                      </button>
-                    ))}
-                  </div>
-                )}
-
-                {/* Loadout picker */}
-                {presetKeys.length > 0 && (
-                  <div>
-                    <div style={{ fontSize: 10, color: '#4a6a8a', marginBottom: 3, letterSpacing: 1 }}>LOADOUT</div>
-                    <select
-                      value={sel.loadout || presetKeys[0]}
-                      onChange={e => setPlacedUnits(prev => prev.map(u =>
-                        u.id === selectedId ? { ...u, loadout: e.target.value } : u
-                      ))}
-                      style={{
-                        width: '100%', background: '#0a1020', border: '1px solid #1e2e4a',
-                        color: '#88bbee', ...MONO, fontSize: 11, padding: '4px 6px',
-                      }}
-                    >
-                      {presetKeys.map(k => (
-                        <option key={k} value={k}>{presets[k].label}</option>
-                      ))}
-                    </select>
-                    {/* Show magazine summary for selected loadout */}
-                    {(() => {
-                      const preset = presets[sel.loadout || presetKeys[0]];
-                      if (!preset) return null;
-                      const mags = Object.entries(preset.magazines)
-                        .filter(([, v]) => v !== undefined && v !== null)
-                        .map(([k, v]) => `${k.toUpperCase()}:${v}`)
-                        .join('  ');
-                      return (
-                        <div style={{ fontSize: 10, color: '#4a6a8a', marginTop: 2 }}>
-                          {mags}{preset.weapon_km ? `  · ${preset.weapon_km} km` : ''}
-                        </div>
-                      );
-                    })()}
-                  </div>
-                )}
-
-                {/* Starting mission picker */}
-                {(() => {
-                  const MISSION_OPTS: { value: MissionType | ''; label: string }[] = [
-                    { value: '',            label: '— none —' },
-                    { value: 'secure',      label: 'SECURE (objective)' },
-                    { value: 'defend',      label: 'DEFEND (objective)' },
-                    { value: 'patrol',      label: 'PATROL (objective)' },
-                    { value: 'area_patrol', label: 'PATROL (area — at spawn)' },
-                    { value: 'intercept',   label: 'INTERCEPT (nearest)' },
-                    { value: 'escort',      label: 'ESCORT (unit)' },
-                  ];
-                  const needsObj  = ['secure', 'defend', 'patrol'].includes(sel.initial_mission?.type ?? '');
-                  const needsUnit = sel.initial_mission?.type === 'escort';
-                  return (
-                    <div>
-                      <div style={{ fontSize: 10, color: '#4a6a8a', marginBottom: 3, letterSpacing: 1 }}>STARTING MISSION</div>
-                      <select
-                        value={sel.initial_mission?.type ?? ''}
-                        onChange={e => {
-                          const t = e.target.value as MissionType | '';
-                          setPlacedUnits(prev => prev.map(u =>
-                            u.id === selectedId
-                              ? { ...u, initial_mission: t
-                                  ? { type: t as MissionType, objective_id: null, patrol_lat: u.lat, patrol_lon: u.lon, target_unit_id: null }
-                                  : null }
-                              : u
-                          ));
-                        }}
-                        style={{ width: '100%', background: '#0a1020', border: '1px solid #1e2e4a', color: '#88bbee', ...MONO, fontSize: 11, padding: '4px 6px', marginBottom: 3 }}
-                      >
-                        {MISSION_OPTS.map(o => <option key={o.value} value={o.value}>{o.label}</option>)}
-                      </select>
-
-                      {needsObj && (
-                        <select
-                          value={sel.initial_mission?.objective_id ?? ''}
-                          onChange={e => setPlacedUnits(prev => prev.map(u =>
-                            u.id === selectedId && u.initial_mission
-                              ? { ...u, initial_mission: { ...u.initial_mission!, objective_id: e.target.value || null } }
-                              : u
-                          ))}
-                          style={{ width: '100%', background: '#0a1020', border: '1px solid #1e2e4a', color: '#88bbee', ...MONO, fontSize: 11, padding: '4px 6px', marginBottom: 3 }}
-                        >
-                          <option value="">— select objective —</option>
-                          {objectives.map(o => <option key={o.id} value={o.id}>{o.name} ({o.type})</option>)}
-                        </select>
-                      )}
-
-                      {needsUnit && (
-                        <select
-                          value={sel.initial_mission?.target_unit_id ?? ''}
-                          onChange={e => setPlacedUnits(prev => prev.map(u =>
-                            u.id === selectedId && u.initial_mission
-                              ? { ...u, initial_mission: { ...u.initial_mission!, target_unit_id: e.target.value || null } }
-                              : u
-                          ))}
-                          style={{ width: '100%', background: '#0a1020', border: '1px solid #1e2e4a', color: '#88bbee', ...MONO, fontSize: 11, padding: '4px 6px', marginBottom: 3 }}
-                        >
-                          <option value="">— select escort target —</option>
-                          {placedUnits.filter(u => u.id !== selectedId).map(u => (
-                            <option key={u.id} value={u.id}>{u.name}</option>
-                          ))}
-                        </select>
-                      )}
-                    </div>
-                  );
-                })()}
-
-                <button onClick={deleteSelected} style={{
-                  width: '100%', padding: '5px', background: '#1a0505',
-                  border: '1px solid #cc2222', color: '#cc4444',
-                  ...MONO, fontSize: 11, cursor: 'pointer', letterSpacing: 1,
-                }}>
-                  ✕  DELETE SELECTED
-                </button>
-              </div>
-              )}
-              </>
-            );
-          })()}
-
           {/* Load scenario */}
           <div style={sectionHead('load')} onClick={() => toggleSection('load')}>
             <span>LOAD SCENARIO</span>{chevron('load')}
@@ -857,6 +700,46 @@ export function ScenarioBuilder({ onExit }: Props) {
               — click map · press Esc to cancel
             </div>
           )}
+
+          {/* Unit config panel — right side, mirrors sim UnitPanel */}
+          {selectedId && (() => {
+            const sel = placedUnits.find(u => u.id === selectedId);
+            const info = sel ? unitTypes[sel.unit_type] : null;
+            if (!sel || !info) return null;
+            return (
+              <BuilderUnitPanel
+                unit={sel}
+                typeInfo={info}
+                weaponLib={weaponLib}
+                objectives={objectives}
+                allUnits={placedUnits}
+                onLoadoutChange={loadout => setPlacedUnits(prev => prev.map(u =>
+                  u.id === selectedId ? { ...u, loadout } : u
+                ))}
+                onAirborneChange={val => {
+                  if (!val) {
+                    const nearest = nearestAirbase(sel.lat, sel.lon, objectives, sel.side);
+                    if (!nearest) {
+                      alert(`No friendly or neutral airfields/bases for ${sel.side.toUpperCase()}. Add one first.`);
+                      return;
+                    }
+                    setPlacedUnits(prev => prev.map(u =>
+                      u.id === selectedId
+                        ? { ...u, airborne: false, lat: nearest.lat, lon: nearest.lon, home_base_lat: nearest.lat, home_base_lon: nearest.lon }
+                        : u
+                    ));
+                  } else {
+                    setPlacedUnits(prev => prev.map(u => u.id === selectedId ? { ...u, airborne: true } : u));
+                  }
+                }}
+                onMissionChange={mission => setPlacedUnits(prev => prev.map(u =>
+                  u.id === selectedId ? { ...u, initial_mission: mission } : u
+                ))}
+                onDelete={deleteSelected}
+                onClose={() => setSelectedId(null)}
+              />
+            );
+          })()}
         </div>
 
       </div>
