@@ -2,7 +2,6 @@ import { useState, useEffect, useCallback, useMemo } from 'react';
 import { BuilderMap } from './BuilderMap';
 import { BuilderUnitPanel } from './BuilderUnitPanel';
 import type { BuilderUnit, BuilderMission, MissionType, UnitTypeInfo, UnitClass, Objective, TheaterInfo } from '../types';
-import { sidcForUnit } from '../lib/milsymbol';
 import { useSimStore } from '../store/simStore';
 
 function nearestObjective(lat: number, lon: number, objs: Objective[], types: Objective['type'][]) {
@@ -126,7 +125,6 @@ export function ScenarioBuilder({ onExit }: Props) {
         side:          u.side as 'blue' | 'red',
         unit_type:     u.unit_type as string,
         unit_class:    u.unit_class as UnitClass,
-        sidc:          u.sidc as string,
         lat:           u.lat as number,
         lon:           u.lon as number,
         name:          u.name as string,
@@ -208,7 +206,6 @@ export function ScenarioBuilder({ onExit }: Props) {
     }
 
     const count = placedUnits.filter(u => u.unit_type === placingType && u.side === activeSide).length + 1;
-    const sidc = sidcForUnit(placingType, activeSide);
 
     // Determine home base
     let homeBaseLat: number | null = null;
@@ -233,7 +230,6 @@ export function ScenarioBuilder({ onExit }: Props) {
       side:          activeSide,
       unit_type:     placingType,
       unit_class:    info.unit_class,
-      sidc,
       lat:           placeLat,
       lon:           placeLon,
       name:          `${info.display_name} (${activeSide === 'blue' ? 'Blue' : 'Red'}) #${count}`,
@@ -288,7 +284,6 @@ export function ScenarioBuilder({ onExit }: Props) {
         side:          u.side,
         unit_class:    u.unit_class,
         unit_type:     u.unit_type,
-        sidc:          u.sidc,
         lat:           u.lat,
         lon:           u.lon,
         airborne:      u.airborne,

@@ -42,7 +42,6 @@ class Unit(BaseModel):
     id: str
     name: str
     side: Side
-    sidc: str
     lat: float
     lon: float
     heading: float = 0.0

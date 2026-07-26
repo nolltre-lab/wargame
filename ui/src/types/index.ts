@@ -17,7 +17,6 @@ export interface Unit {
   id: string;
   name: string;
   side: Side;
-  sidc: string;
   lat: number;
   lon: number;
   heading: number;
@@ -216,7 +215,6 @@ export interface BuilderUnit {
   side: Side;
   unit_type: string;
   unit_class: UnitClass;
-  sidc: string;
   lat: number;
   lon: number;
   name: string;

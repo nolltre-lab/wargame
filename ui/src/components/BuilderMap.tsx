@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import maplibregl from 'maplibre-gl';
 import 'maplibre-gl/dist/maplibre-gl.css';
 import { emptyFC, circlePolygon, conePolygon, type RingFeature } from '../lib/geo';
-import { loadSidcImage } from '../lib/milsymbol';
+import { loadSidcImage, sidcForUnit } from '../lib/milsymbol';
 import type { BuilderUnit, Objective, RingToggles, UnitTypeInfo } from '../types';
 import { useSimStore } from '../store/simStore';
 
@@ -187,7 +187,7 @@ function unitFC(units: BuilderUnit[], overrideId?: string, overrideLat?: number,
           ? [overrideLon!, overrideLat!]
           : [u.lon, u.lat],
       },
-      properties: { id: u.id, icon_id: `ms-${u.sidc}` },
+      properties: { id: u.id, icon_id: `ms-${sidcForUnit(u.unit_type, u.side)}` },
     })),
   });
 }
@@ -423,7 +423,7 @@ export function BuilderMap({
     if (!mapReady || !map || draggingRef.current) return;  // let drag own the source during drag
 
     const dpr = Math.ceil(window.devicePixelRatio || 1);
-    const needLoad = [...new Set(units.map(u => u.sidc))].filter(s => !loadedRef.current.has(s));
+    const needLoad = [...new Set(units.map(u => sidcForUnit(u.unit_type, u.side)))].filter(s => !loadedRef.current.has(s));
 
     const push = () => {
       if (!mapRef.current) return;

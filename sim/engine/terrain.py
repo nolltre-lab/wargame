@@ -339,7 +339,9 @@ def find_route(
                 heapq.heappush(open_heap, (tentative + heuristic(nb), tentative, nb))
 
     if not found:
-        return [(lat2, lon2)]  # no in-domain path within the grid — best effort
+        # No valid in-domain path exists (e.g. ground unit on island, no land bridge).
+        # Return empty rather than a direct cross-domain route — the unit stays put.
+        return []
 
     path_cells = [goal]
     node = goal
