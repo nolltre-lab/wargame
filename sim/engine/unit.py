@@ -78,3 +78,6 @@ class Unit(BaseModel):
     altitude_m: float = 100.0    # typical operating altitude (m); stamped from library
     rcs: float = 5.0             # radar cross-section (m²); stamped from library
     emcon: bool = True           # True = actively emitting (radar on); False = silent/passive
+    # Physical domain — set at load time; drives compute_pk target matching.
+    # Values: "air" | "ground" | "sea_surface" | "subsurface"
+    domain: str = "ground"

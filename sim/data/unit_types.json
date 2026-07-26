@@ -1,5 +1,5 @@
 {
-  "_comment": "Unit type library. sensor_km = radar detection range vs reference 5m\u00b2 target. altitude_m = typical operating altitude (m) \u2014 sensor mast height for surface units, cruise altitude for air. altitude_ingress_m = low-level strike ingress altitude for aircraft that can do NOE. rcs = radar cross-section (m\u00b2); detection range scales with (rcs/5.0)^0.25. stealth_emcon = aircraft goes radar-silent during strike ingress. emcon handled at runtime. data_link = participates in Link-16/MADL/AFATDS network. cruise_speed_kmh = economical transit speed; cruise_fuel_factor = burn multiplier at cruise vs max speed (e.g. 0.35 = 35% of full-power burn). loadout_presets define magazine counts (aa/ag/as) and optional weapon_km override. rearm_ticks = turnaround time in sim-minutes (fuel + weapons reloaded); scaled at runtime by tick_duration so the sim-time duration is constant at all speed settings.",
+  "_comment": "Unit type library. sensor_km = radar detection range vs reference 5m² target. altitude_m = typical operating altitude (m) — sensor mast height for surface units, cruise altitude for air. altitude_ingress_m = low-level strike ingress altitude for aircraft that can do NOE. rcs = radar cross-section (m²); detection range scales with (rcs/5.0)^0.25. stealth_emcon = aircraft goes radar-silent during strike ingress. emcon handled at runtime. data_link = participates in Link-16/MADL/AFATDS network. cruise_speed_kmh = economical transit speed; cruise_fuel_factor = burn multiplier at cruise vs max speed (e.g. 0.35 = 35% of full-power burn). loadout_presets define magazine counts (aa/ag/as) and optional weapon_km override. rearm_ticks = turnaround time in sim-minutes (fuel + weapons reloaded); scaled at runtime by tick_duration so the sim-time duration is constant at all speed settings.",
   "f16c": {
     "display_name": "F-16C Block 50 Fighting Falcon",
     "unit_class": "air",
@@ -26,28 +26,28 @@
     "intercept_pk": 0.4,
     "loadout_presets": {
       "aa_focus": {
-        "label": "Air Superiority (4\u00d7AIM-120C-7 + 2\u00d7AIM-9X)",
+        "label": "Air Superiority (4×AIM-120C-7 + 2×AIM-9X)",
         "magazines": {
           "aim120c7": 4,
           "aim9x": 2
         }
       },
       "strike": {
-        "label": "Strike (6\u00d7JDAM + 2\u00d7AIM-9X)",
+        "label": "Strike (6×JDAM + 2×AIM-9X)",
         "magazines": {
           "jdam_gbu38": 6,
           "aim9x": 2
         }
       },
       "anti_ship": {
-        "label": "Anti-Ship (2\u00d7Harpoon + 2\u00d7AIM-120C-7)",
+        "label": "Anti-Ship (2×Harpoon + 2×AIM-120C-7)",
         "magazines": {
           "harpoon_blk2": 2,
           "aim120c7": 2
         }
       },
       "multi_role": {
-        "label": "Multi-Role (2\u00d7AIM-120C-7 + 4\u00d7JDAM + 2\u00d7AIM-9X)",
+        "label": "Multi-Role (2×AIM-120C-7 + 4×JDAM + 2×AIM-9X)",
         "magazines": {
           "aim120c7": 2,
           "jdam_gbu38": 4,
@@ -55,7 +55,7 @@
         }
       }
     },
-    "notes": "AN/APG-68(V)9 radar. MIDS-JTRS Link-16. RCS ~5m\u00b2 (reference fighter).",
+    "notes": "AN/APG-68(V)9 radar. MIDS-JTRS Link-16. RCS ~5m² (reference fighter).",
     "air_class": "fighter",
     "nato": {
       "dimension": "A",
@@ -97,14 +97,14 @@
     },
     "loadout_presets": {
       "aa_focus": {
-        "label": "Air Superiority Stealth (6\u00d7AIM-120D + 2\u00d7AIM-9X)",
+        "label": "Air Superiority Stealth (6×AIM-120D + 2×AIM-9X)",
         "magazines": {
           "aim120d": 6,
           "aim9x": 2
         }
       },
       "strike": {
-        "label": "Strike Stealth (2\u00d7JDAM + 4\u00d7SDB + 2\u00d7AIM-120D)",
+        "label": "Strike Stealth (2×JDAM + 4×SDB + 2×AIM-120D)",
         "magazines": {
           "jdam_gbu38": 2,
           "sdb_gbu39": 4,
@@ -112,14 +112,14 @@
         }
       },
       "anti_ship": {
-        "label": "Anti-Ship Stealth (2\u00d7JSM + 4\u00d7AIM-120D)",
+        "label": "Anti-Ship Stealth (2×JSM + 4×AIM-120D)",
         "magazines": {
           "jsm": 2,
           "aim120d": 4
         }
       },
       "multi_role": {
-        "label": "Multi-Role (2\u00d7AIM-120D + 2\u00d7SDB + 2\u00d7AIM-9X)",
+        "label": "Multi-Role (2×AIM-120D + 2×SDB + 2×AIM-9X)",
         "magazines": {
           "aim120d": 2,
           "sdb_gbu39": 2,
@@ -127,7 +127,7 @@
         }
       }
     },
-    "notes": "AN/APG-81 AESA. MADL+Link-16. RCS ~0.005m\u00b2. JSM: Mach 0.9, 5m altitude, RCS ~0.01m\u00b2.",
+    "notes": "AN/APG-81 AESA. MADL+Link-16. RCS ~0.005m². JSM: Mach 0.9, 5m altitude, RCS ~0.01m².",
     "air_class": "stealth",
     "nato": {
       "dimension": "A",
@@ -184,7 +184,7 @@
         }
       }
     },
-    "notes": "Captor-E AESA. Link-16. RCS ~0.5m\u00b2 (partial LO shaping, no coatings).",
+    "notes": "Captor-E AESA. Link-16. RCS ~0.5m² (partial LO shaping, no coatings).",
     "air_class": "fighter",
     "nato": {
       "dimension": "A",
@@ -215,21 +215,21 @@
     "data_link": false,
     "loadout_presets": {
       "aa_focus": {
-        "label": "Air Superiority (6\u00d7R-77 + 2\u00d7R-74M2)",
+        "label": "Air Superiority (6×R-77 + 2×R-74M2)",
         "magazines": {
           "r77": 6,
           "r74m2": 2
         }
       },
       "multi_role": {
-        "label": "Multi-Role (4\u00d7R-77 + 4\u00d7Kh-29T)",
+        "label": "Multi-Role (4×R-77 + 4×Kh-29T)",
         "magazines": {
           "r77": 4,
           "kh29t": 4
         }
       }
     },
-    "notes": "N001 Myech radar. No data link. RCS ~15m\u00b2 (large planform, no LO features).",
+    "notes": "N001 Myech radar. No data link. RCS ~15m² (large planform, no LO features).",
     "intercept_capable": true,
     "intercept_pk": 0.35,
     "air_class": "fighter",
@@ -294,7 +294,7 @@
         }
       }
     },
-    "notes": "N011M Bars PESA. No NATO data link. RCS ~15m\u00b2.",
+    "notes": "N011M Bars PESA. No NATO data link. RCS ~15m².",
     "intercept_capable": true,
     "intercept_pk": 0.4,
     "air_class": "fighter",
@@ -352,7 +352,7 @@
         }
       }
     },
-    "notes": "Primary strike platform. No data link. RCS ~12m\u00b2 (slightly reduced vs Su-27 but still large).",
+    "notes": "Primary strike platform. No data link. RCS ~12m² (slightly reduced vs Su-27 but still large).",
     "air_class": "bomber",
     "nato": {
       "dimension": "A",
@@ -398,7 +398,7 @@
         }
       }
     },
-    "notes": "GAU-8 rotary. SADL data link. Flies low for CAS \u2014 altitude_m 2000 typical. RCS ~8m\u00b2 (large, no LO).",
+    "notes": "GAU-8 rotary. SADL data link. Flies low for CAS — altitude_m 2000 typical. RCS ~8m² (large, no LO).",
     "air_class": "bomber",
     "nato": {
       "dimension": "A",
@@ -444,7 +444,7 @@
         }
       }
     },
-    "notes": "Low-level CAS. No data link. RCS ~6m\u00b2.",
+    "notes": "Low-level CAS. No data link. RCS ~6m².",
     "air_class": "bomber",
     "nato": {
       "dimension": "A",
@@ -477,7 +477,7 @@
         }
       }
     },
-    "notes": "L30A1 120mm. TOGS-2 thermal. RCS ~50m\u00b2 (large metal hull).",
+    "notes": "L30A1 120mm. TOGS-2 thermal. RCS ~50m² (large metal hull).",
     "ground_class": "armor",
     "nato": {
       "dimension": "G",
@@ -510,7 +510,7 @@
         }
       }
     },
-    "notes": "2A46M-1. Kontakt-5 ERA. RCS ~40m\u00b2.",
+    "notes": "2A46M-1. Kontakt-5 ERA. RCS ~40m².",
     "ground_class": "armor",
     "nato": {
       "dimension": "G",
@@ -543,7 +543,7 @@
         }
       }
     },
-    "notes": "Rh-120/L55. PERI R17A2 thermal. RCS ~50m\u00b2.",
+    "notes": "Rh-120/L55. PERI R17A2 thermal. RCS ~50m².",
     "ground_class": "armor",
     "nato": {
       "dimension": "G",
@@ -576,7 +576,7 @@
         }
       }
     },
-    "notes": "IFVs dispersed. RCS ~10m\u00b2 (dispersed, mixed metal/fabric).",
+    "notes": "IFVs dispersed. RCS ~10m² (dispersed, mixed metal/fabric).",
     "ground_class": "armor",
     "nato": {
       "dimension": "G",
@@ -609,7 +609,7 @@
         }
       }
     },
-    "notes": "Foot mobile, dispersed. RCS ~1m\u00b2 (small, scattered).",
+    "notes": "Foot mobile, dispersed. RCS ~1m² (small, scattered).",
     "ground_class": "fixed",
     "nato": {
       "dimension": "G",
@@ -643,7 +643,7 @@
         }
       }
     },
-    "notes": "BMD-4M/BTR-MDM. RCS ~8m\u00b2 (light vehicles dispersed).",
+    "notes": "BMD-4M/BTR-MDM. RCS ~8m² (light vehicles dispersed).",
     "ground_class": "fixed",
     "nato": {
       "dimension": "G",
@@ -671,19 +671,19 @@
     "data_link": true,
     "loadout_presets": {
       "gmlrs": {
-        "label": "GMLRS (6\u00d770 km)",
+        "label": "GMLRS (6×70 km)",
         "magazines": {
           "gmlrs": 6
         }
       },
       "atacms": {
-        "label": "ATACMS (3\u00d7165 km)",
+        "label": "ATACMS (3×165 km)",
         "magazines": {
           "atacms": 3
         }
       }
     },
-    "notes": "M30A1 GMLRS. AFATDS data link. RCS ~20m\u00b2 (truck-mounted launcher).",
+    "notes": "M30A1 GMLRS. AFATDS data link. RCS ~20m² (truck-mounted launcher).",
     "ground_class": "fixed",
     "nato": {
       "dimension": "G",
@@ -724,7 +724,7 @@
         "weapon_km": 165
       }
     },
-    "notes": "Dual-pod launcher. AFATDS data link. RCS ~25m\u00b2 (tracked vehicle, larger than HIMARS).",
+    "notes": "Dual-pod launcher. AFATDS data link. RCS ~25m² (tracked vehicle, larger than HIMARS).",
     "ground_class": "fixed",
     "nato": {
       "dimension": "G",
@@ -764,7 +764,7 @@
         }
       }
     },
-    "notes": "TEL vehicle. No NATO data link. RCS ~25m\u00b2.",
+    "notes": "TEL vehicle. No NATO data link. RCS ~25m².",
     "ground_class": "fixed",
     "nato": {
       "dimension": "G",
@@ -799,7 +799,7 @@
         }
       }
     },
-    "notes": "AN/MPQ-65 radar. IBCS/Link-16. RCS ~200m\u00b2 (large radar + vehicles emplaced).",
+    "notes": "AN/MPQ-65 radar. IBCS/Link-16. RCS ~200m² (large radar + vehicles emplaced).",
     "ground_class": "fixed",
     "nato": {
       "dimension": "G",
@@ -834,7 +834,7 @@
         }
       }
     },
-    "notes": "9S32M radar. No NATO data link. RCS ~300m\u00b2 (large emplaced system).",
+    "notes": "9S32M radar. No NATO data link. RCS ~300m² (large emplaced system).",
     "ground_class": "fixed",
     "nato": {
       "dimension": "G",
@@ -863,13 +863,13 @@
     "intercept_pk": 0.65,
     "loadout_presets": {
       "aaw": {
-        "label": "Buk-M3 (6\u00d79M317ME)",
+        "label": "Buk-M3 (6×9M317ME)",
         "magazines": {
           "9m317me": 6
         }
       }
     },
-    "notes": "9S36 passive phased array. No NATO data link. RCS ~50m\u00b2.",
+    "notes": "9S36 passive phased array. No NATO data link. RCS ~50m².",
     "ground_class": "fixed",
     "nato": {
       "dimension": "G",
@@ -898,14 +898,14 @@
     "intercept_pk": 0.6,
     "loadout_presets": {
       "shorad": {
-        "label": "Pantsir-S1 SHORAD (12\u00d757E6 + AK-630)",
+        "label": "Pantsir-S1 SHORAD (12×57E6 + AK-630)",
         "magazines": {
           "57e6": 12,
           "ak630": 1600
         }
       }
     },
-    "notes": "SHORAD. No NATO data link. RCS ~30m\u00b2.",
+    "notes": "SHORAD. No NATO data link. RCS ~30m².",
     "ground_class": "fixed",
     "nato": {
       "dimension": "G",
@@ -934,13 +934,13 @@
     "intercept_pk": 0.75,
     "loadout_presets": {
       "aaw": {
-        "label": "NASAMS (9\u00d7AMRAAM-ER)",
+        "label": "NASAMS (9×AMRAAM-ER)",
         "magazines": {
           "amraam_er": 9
         }
       }
     },
-    "notes": "AN/MPQ-64F1 Sentinel. Link-16/IBCS. RCS ~100m\u00b2 (distributed battery).",
+    "notes": "AN/MPQ-64F1 Sentinel. Link-16/IBCS. RCS ~100m² (distributed battery).",
     "ground_class": "fixed",
     "nato": {
       "dimension": "G",
@@ -1003,7 +1003,7 @@
         "weapon_km": 280
       }
     },
-    "notes": "SMART-L D-band radar ~250km vs aircraft. Mk41 VLS SM-2 MR 90km. Link-16/SEWACO. RCS ~3000m\u00b2 (frigate hull).",
+    "notes": "SMART-L D-band radar ~250km vs aircraft. Mk41 VLS SM-2 MR 90km. Link-16/SEWACO. RCS ~3000m² (frigate hull).",
     "naval_class": "frigate",
     "nato": {
       "dimension": "S",
@@ -1048,7 +1048,7 @@
     },
     "loadout_presets": {
       "aaw_focus": {
-        "label": "AAW/IAMD (24\u00d7SM-6 + 32\u00d7ESSM + 8\u00d7Harpoon)",
+        "label": "AAW/IAMD (24×SM-6 + 32×ESSM + 8×Harpoon)",
         "magazines": {
           "sm6": 24,
           "essm": 32,
@@ -1057,7 +1057,7 @@
         }
       },
       "strike": {
-        "label": "Strike (16\u00d7Tomahawk + 16\u00d7SM-6 + 24\u00d7ESSM)",
+        "label": "Strike (16×Tomahawk + 16×SM-6 + 24×ESSM)",
         "magazines": {
           "tomahawk": 16,
           "sm6": 16,
@@ -1066,7 +1066,7 @@
         }
       },
       "anti_ship": {
-        "label": "Anti-Ship (16\u00d7SM-6 + 32\u00d7ESSM + 12\u00d7Harpoon)",
+        "label": "Anti-Ship (16×SM-6 + 32×ESSM + 12×Harpoon)",
         "magazines": {
           "sm6": 16,
           "essm": 32,
@@ -1075,7 +1075,7 @@
         }
       }
     },
-    "notes": "AN/SPY-1D Aegis ~320km vs aircraft. SM-6 370km. Tomahawk 1500km. Link-16. RCS ~5000m\u00b2 (DDG hull).",
+    "notes": "AN/SPY-1D Aegis ~320km vs aircraft. SM-6 370km. Tomahawk 1500km. Link-16. RCS ~5000m² (DDG hull).",
     "naval_class": "frigate",
     "nato": {
       "dimension": "S",
@@ -1115,7 +1115,7 @@
     },
     "loadout_presets": {
       "anti_ship": {
-        "label": "Anti-Ship (16\u00d7P-1000 Vulkan + 64\u00d7S-300F)",
+        "label": "Anti-Ship (16×P-1000 Vulkan + 64×S-300F)",
         "magazines": {
           "p1000_vulkan": 16,
           "s300f_rif": 64,
@@ -1124,7 +1124,7 @@
         }
       },
       "aaw_focus": {
-        "label": "AAW (64\u00d7S-300F + AK-130 + AK-630)",
+        "label": "AAW (64×S-300F + AK-130 + AK-630)",
         "magazines": {
           "s300f_rif": 64,
           "ak130": 2000,
@@ -1132,7 +1132,7 @@
         }
       }
     },
-    "notes": "Top Pair + Voskhod 3D radars ~250km. P-1000 Vulkan 550km Mach 2.5 sea-skimming. No NATO data link. RCS ~8000m\u00b2.",
+    "notes": "Top Pair + Voskhod 3D radars ~250km. P-1000 Vulkan 550km Mach 2.5 sea-skimming. No NATO data link. RCS ~8000m².",
     "naval_class": "capital",
     "nato": {
       "dimension": "S",
@@ -1165,7 +1165,7 @@
         "magazines": {}
       }
     },
-    "notes": "AN/APY-2 rotating radar 450km. Unarmed \u2014 flees air threats, extends Link-16 picture. Requires fighter escort. RETIRING: NATO E-3 fleet replaced by GlobalEye (~10 aircraft). Use for pre-2030 scenarios only.",
+    "notes": "AN/APY-2 rotating radar 450km. Unarmed — flees air threats, extends Link-16 picture. Requires fighter escort. RETIRING: NATO E-3 fleet replaced by GlobalEye (~10 aircraft). Use for pre-2030 scenarios only.",
     "air_class": "aew",
     "nato": {
       "dimension": "A",
@@ -1199,7 +1199,7 @@
         "magazines": {}
       }
     },
-    "notes": "SAAB 340B + Erieye PS-890 AESA. Side-looking bilateral coverage (~120\u00b0 per side, gaps fore/aft). Link-16. Small airframe RCS ~50m\u00b2. Being replaced by GlobalEye. Requires JAS 39 escort.",
+    "notes": "SAAB 340B + Erieye PS-890 AESA. Side-looking bilateral coverage (~120° per side, gaps fore/aft). Link-16. Small airframe RCS ~50m². Being replaced by GlobalEye. Requires JAS 39 escort.",
     "air_class": "aew",
     "nato": {
       "dimension": "A",
@@ -1233,7 +1233,7 @@
         "magazines": {}
       }
     },
-    "notes": "Bombardier Global 6000 + Erieye ER AESA. Simultaneously tracks air (500km), surface (300km), and ground targets from one platform. Higher and faster than ASC 890. Small business-jet RCS ~25m\u00b2. Sweden ordered 3 (deliveries 2026+); NATO selected GlobalEye as E-3 Sentry replacement (~10 aircraft for NATO fleet). Requires JAS 39E/F-35A escort.",
+    "notes": "Bombardier Global 6000 + Erieye ER AESA. Simultaneously tracks air (500km), surface (300km), and ground targets from one platform. Higher and faster than ASC 890. Small business-jet RCS ~25m². Sweden ordered 3 (deliveries 2026+); NATO selected GlobalEye as E-3 Sentry replacement (~10 aircraft for NATO fleet). Requires JAS 39E/F-35A escort.",
     "air_class": "aew",
     "nato": {
       "dimension": "A",
@@ -1267,7 +1267,7 @@
         "magazines": {}
       }
     },
-    "notes": "MESA AESA radar 500km. UK RAF operating (3 aircraft). Australia RAAF. Not selected as NATO E-3 replacement (GlobalEye chosen instead). Unarmed \u2014 requires escort.",
+    "notes": "MESA AESA radar 500km. UK RAF operating (3 aircraft). Australia RAAF. Not selected as NATO E-3 replacement (GlobalEye chosen instead). Unarmed — requires escort.",
     "air_class": "aew",
     "nato": {
       "dimension": "A",
@@ -1461,7 +1461,7 @@
         "magazines": {}
       }
     },
-    "notes": "Bulk carrier / container ship. Unarmed. Large RCS (20000m\u00b2). Assign naval or air escort for protection.",
+    "notes": "Bulk carrier / container ship. Unarmed. Large RCS (20000m²). Assign naval or air escort for protection.",
     "naval_class": "merchant",
     "nato": {
       "dimension": "S",
@@ -1496,7 +1496,7 @@
         }
       }
     },
-    "notes": "Type 212 AIP. Passive sonar dominant. Altitude = periscope/snorkel height. RCS ~50m\u00b2 (small surfaced profile).",
+    "notes": "Type 212 AIP. Passive sonar dominant. Altitude = periscope/snorkel height. RCS ~50m² (small surfaced profile).",
     "naval_class": "submarine",
     "is_submarine": true,
     "asw_capable": true,
@@ -1534,28 +1534,28 @@
     "intercept_pk": 0.45,
     "loadout_presets": {
       "aa_focus": {
-        "label": "Air Superiority (4\u00d7Meteor + 2\u00d7IRIS-T)",
+        "label": "Air Superiority (4×Meteor + 2×IRIS-T)",
         "magazines": {
           "meteor": 4,
           "iris_t_air": 2
         }
       },
       "strike": {
-        "label": "Strike (4\u00d7Taurus + 2\u00d7IRIS-T)",
+        "label": "Strike (4×Taurus + 2×IRIS-T)",
         "magazines": {
           "taurus": 4,
           "iris_t_air": 2
         }
       },
       "anti_ship": {
-        "label": "Anti-Ship (4\u00d7RBS-15 Mk3 + 2\u00d7IRIS-T)",
+        "label": "Anti-Ship (4×RBS-15 Mk3 + 2×IRIS-T)",
         "magazines": {
           "rbs15mk3": 4,
           "iris_t_air": 2
         }
       },
       "multi_role": {
-        "label": "Multi-Role (2\u00d7Meteor + 2\u00d7SDB + 2\u00d7IRIS-T)",
+        "label": "Multi-Role (2×Meteor + 2×SDB + 2×IRIS-T)",
         "magazines": {
           "meteor": 2,
           "sdb_gbu39": 2,
@@ -1563,7 +1563,7 @@
         }
       }
     },
-    "notes": "Raven ES-05 AESA. Link-16. RCS ~1m\u00b2 (shaped intake, RAM coating). Roadside turnaround ~10-15 min \u2014 dispersed_basing=true.",
+    "notes": "Raven ES-05 AESA. Link-16. RCS ~1m² (shaped intake, RAM coating). Roadside turnaround ~10-15 min — dispersed_basing=true.",
     "air_class": "fighter",
     "nato": {
       "dimension": "A",
@@ -1598,28 +1598,28 @@
     "intercept_pk": 0.42,
     "loadout_presets": {
       "aa_focus": {
-        "label": "Air Superiority (4\u00d7AIM-120C-7 + 2\u00d7IRIS-T)",
+        "label": "Air Superiority (4×AIM-120C-7 + 2×IRIS-T)",
         "magazines": {
           "aim120c7": 4,
           "iris_t_air": 2
         }
       },
       "strike": {
-        "label": "Strike (4\u00d7JDAM + 2\u00d7IRIS-T)",
+        "label": "Strike (4×JDAM + 2×IRIS-T)",
         "magazines": {
           "jdam_gbu38": 4,
           "iris_t_air": 2
         }
       },
       "anti_ship": {
-        "label": "Anti-Ship (4\u00d7RBS-15 Mk3 + 2\u00d7IRIS-T)",
+        "label": "Anti-Ship (4×RBS-15 Mk3 + 2×IRIS-T)",
         "magazines": {
           "rbs15mk3": 4,
           "iris_t_air": 2
         }
       },
       "multi_role": {
-        "label": "Multi-Role (2\u00d7AIM-120C-7 + 4\u00d7JDAM + 2\u00d7IRIS-T)",
+        "label": "Multi-Role (2×AIM-120C-7 + 4×JDAM + 2×IRIS-T)",
         "magazines": {
           "aim120c7": 2,
           "jdam_gbu38": 4,
@@ -1627,7 +1627,7 @@
         }
       }
     },
-    "notes": "PS-05/A Mk4 radar. Link-16 via pod. RCS ~2m\u00b2. Sweden (legacy), Czech Republic, Hungary.",
+    "notes": "PS-05/A Mk4 radar. Link-16 via pod. RCS ~2m². Sweden (legacy), Czech Republic, Hungary.",
     "air_class": "fighter",
     "nato": {
       "dimension": "A",
@@ -1693,7 +1693,7 @@
         }
       }
     },
-    "notes": "AN/APG-73 radar. Link-16. RCS ~3m\u00b2. Finnish HN variant \u2014 retiring as F-35A deliveries begin 2026+.",
+    "notes": "AN/APG-73 radar. Link-16. RCS ~3m². Finnish HN variant — retiring as F-35A deliveries begin 2026+.",
     "air_class": "fighter",
     "nato": {
       "dimension": "A",
@@ -1727,28 +1727,28 @@
     "intercept_pk": 0.45,
     "loadout_presets": {
       "aa_focus": {
-        "label": "Air Superiority (6\u00d7R-77-1 + 2\u00d7R-74M2)",
+        "label": "Air Superiority (6×R-77-1 + 2×R-74M2)",
         "magazines": {
           "r77_1": 6,
           "r74m2": 2
         }
       },
       "strike": {
-        "label": "Strike (4\u00d7Kh-31P + 2\u00d7R-77-1)",
+        "label": "Strike (4×Kh-31P + 2×R-77-1)",
         "magazines": {
           "kh31p": 4,
           "r77_1": 2
         }
       },
       "anti_ship": {
-        "label": "Anti-Ship (4\u00d7Kh-35U + 2\u00d7R-77-1)",
+        "label": "Anti-Ship (4×Kh-35U + 2×R-77-1)",
         "magazines": {
           "kh35u": 4,
           "r77_1": 2
         }
       },
       "multi_role": {
-        "label": "Multi-Role (4\u00d7R-77-1 + 2\u00d7R-74M2 + 2\u00d7Kh-35U)",
+        "label": "Multi-Role (4×R-77-1 + 2×R-74M2 + 2×Kh-35U)",
         "magazines": {
           "r77_1": 4,
           "r74m2": 2,
@@ -1756,7 +1756,7 @@
         }
       }
     },
-    "notes": "Irbis-E PESA ~200km vs fighter. 3D thrust-vectoring. No NATO data link. RCS ~12m\u00b2.",
+    "notes": "Irbis-E PESA ~200km vs fighter. 3D thrust-vectoring. No NATO data link. RCS ~12m².",
     "air_class": "fighter",
     "nato": {
       "dimension": "A",
@@ -1789,14 +1789,14 @@
     "intercept_pk": 0.35,
     "loadout_presets": {
       "aa_focus": {
-        "label": "Air Superiority (4\u00d7R-77 + 2\u00d7R-74M2)",
+        "label": "Air Superiority (4×R-77 + 2×R-74M2)",
         "magazines": {
           "r77": 4,
           "r74m2": 2
         }
       },
       "multi_role": {
-        "label": "Multi-Role (2\u00d7R-77 + 4\u00d7Kh-29T + 2\u00d7R-74M2)",
+        "label": "Multi-Role (2×R-77 + 4×Kh-29T + 2×R-74M2)",
         "magazines": {
           "r77": 2,
           "kh29t": 4,
@@ -1804,7 +1804,7 @@
         }
       }
     },
-    "notes": "N019 Topaz radar. Short-legged (limited internal fuel). No data link. RCS ~8m\u00b2.",
+    "notes": "N019 Topaz radar. Short-legged (limited internal fuel). No data link. RCS ~8m².",
     "air_class": "fighter",
     "nato": {
       "dimension": "A",
@@ -1835,14 +1835,14 @@
     "intercept_pk": 0.5,
     "loadout_presets": {
       "intercept": {
-        "label": "Interceptor (4\u00d7R-37M + 2\u00d7R-74M2)",
+        "label": "Interceptor (4×R-37M + 2×R-74M2)",
         "magazines": {
           "r37m": 4,
           "r74m2": 2
         }
       }
     },
-    "notes": "Zaslon-M phased array 300km vs large targets. R-37M hypersonic BVRAAM 200km+. Pure interceptor \u2014 no AG capability. RCS ~25m\u00b2.",
+    "notes": "Zaslon-M phased array 300km vs large targets. R-37M hypersonic BVRAAM 200km+. Pure interceptor — no AG capability. RCS ~25m².",
     "air_class": "fighter",
     "nato": {
       "dimension": "A",
@@ -1908,7 +1908,7 @@
         }
       }
     },
-    "notes": "N036 Byelka AESA. Internal weapons bays. RCS ~0.1m\u00b2 (partial LO). IOC limited numbers 2023; full fleet ~2027-2030. Khibiny-M jamming. No NATO data link.",
+    "notes": "N036 Byelka AESA. Internal weapons bays. RCS ~0.1m² (partial LO). IOC limited numbers 2023; full fleet ~2027-2030. Khibiny-M jamming. No NATO data link.",
     "air_class": "stealth",
     "nato": {
       "dimension": "A",
@@ -1939,7 +1939,7 @@
     "intercept_capable": false,
     "loadout_presets": {
       "standard": {
-        "label": "Standard (8\u00d7RBS-15 Mk3 + 4\u00d7Tp45 + Bofors 57mm)",
+        "label": "Standard (8×RBS-15 Mk3 + 4×Tp45 + Bofors 57mm)",
         "magazines": {
           "rbs15mk3": 8,
           "tp45": 4,
@@ -1947,7 +1947,7 @@
         }
       }
     },
-    "notes": "Sea Giraffe 4A radar. Carbon-fibre hull + waterjet. RCS ~150m\u00b2 vs >3000 for conventional ships. No VLS SAM (MANPADS only). RBS-15 and torpedo tubes are fixed; no loadout variation. Mk2 variant adds CAMM-ER.",
+    "notes": "Sea Giraffe 4A radar. Carbon-fibre hull + waterjet. RCS ~150m² vs >3000 for conventional ships. No VLS SAM (MANPADS only). RBS-15 and torpedo tubes are fixed; no loadout variation. Mk2 variant adds CAMM-ER.",
     "naval_class": "corvette",
     "nato": {
       "dimension": "S",
@@ -1980,7 +1980,7 @@
     "intercept_pk": 0.72,
     "loadout_presets": {
       "standard": {
-        "label": "Standard (8\u00d7RBS-15 Mk4 + 32\u00d7CAMM-ER + 4\u00d7Tp45 + Bofors 57mm)",
+        "label": "Standard (8×RBS-15 Mk4 + 32×CAMM-ER + 4×Tp45 + Bofors 57mm)",
         "magazines": {
           "rbs15mk4": 8,
           "camm_er": 32,
@@ -1989,7 +1989,7 @@
         }
       }
     },
-    "notes": "Mid-life upgrade: CAMM-ER VLS x32 (45km range), RBS-15 Mk4, improved sensor suite. CAMM-ER gives genuine area-defence capability vs MANPADS-only Mk1. RBS-15 Mk4, CAMM-ER and torpedo tubes are all fixed launchers \u2014 no loadout variation. RCS unchanged at ~150m\u00b2.",
+    "notes": "Mid-life upgrade: CAMM-ER VLS x32 (45km range), RBS-15 Mk4, improved sensor suite. CAMM-ER gives genuine area-defence capability vs MANPADS-only Mk1. RBS-15 Mk4, CAMM-ER and torpedo tubes are all fixed launchers — no loadout variation. RCS unchanged at ~150m².",
     "naval_class": "corvette",
     "nato": {
       "dimension": "S",
@@ -2036,7 +2036,7 @@
         "weapon_km": 200
       }
     },
-    "notes": "Fast attack craft 30kt. RBS-15 Mk3 Gungnir. Finnish Navy primary surface combatant. Link-11/16. RCS ~300m\u00b2.",
+    "notes": "Fast attack craft 30kt. RBS-15 Mk3 Gungnir. Finnish Navy primary surface combatant. Link-11/16. RCS ~300m².",
     "naval_class": "corvette",
     "nato": {
       "dimension": "S",
@@ -2076,7 +2076,7 @@
     },
     "loadout_presets": {
       "aaw_focus": {
-        "label": "AAW (16\u00d7SM-6 + 32\u00d7ESSM + 8\u00d7Harpoon + 4\u00d7Tp45 + Phalanx)",
+        "label": "AAW (16×SM-6 + 32×ESSM + 8×Harpoon + 4×Tp45 + Phalanx)",
         "magazines": {
           "sm6": 16,
           "essm": 32,
@@ -2086,7 +2086,7 @@
         }
       },
       "strike": {
-        "label": "Strike (8\u00d7Tomahawk + 16\u00d7SM-6 + 24\u00d7ESSM + 4\u00d7Tp45 + Phalanx)",
+        "label": "Strike (8×Tomahawk + 16×SM-6 + 24×ESSM + 4×Tp45 + Phalanx)",
         "magazines": {
           "tomahawk": 8,
           "sm6": 16,
@@ -2096,7 +2096,7 @@
         }
       },
       "anti_ship": {
-        "label": "Anti-Ship (16\u00d7Harpoon + 16\u00d7SM-6 + 24\u00d7ESSM + 4\u00d7Tp45 + Phalanx)",
+        "label": "Anti-Ship (16×Harpoon + 16×SM-6 + 24×ESSM + 4×Tp45 + Phalanx)",
         "magazines": {
           "harpoon_blk2": 16,
           "sm6": 16,
@@ -2106,7 +2106,7 @@
         }
       }
     },
-    "notes": "APAR + SMART-L. Mk41 VLS x32 SM-2 MR. Largest Royal Danish Navy ship. Link-16/22. RCS ~3500m\u00b2.",
+    "notes": "APAR + SMART-L. Mk41 VLS x32 SM-2 MR. Largest Royal Danish Navy ship. Link-16/22. RCS ~3500m².",
     "naval_class": "frigate",
     "nato": {
       "dimension": "S",
@@ -2146,7 +2146,7 @@
     },
     "loadout_presets": {
       "aaw_focus": {
-        "label": "AAW (32\u00d7SM-2 + 24\u00d7ESSM + 4\u00d7Tp45 + Phalanx)",
+        "label": "AAW (32×SM-2 + 24×ESSM + 4×Tp45 + Phalanx)",
         "magazines": {
           "sm2": 32,
           "essm": 24,
@@ -2155,7 +2155,7 @@
         }
       },
       "anti_ship": {
-        "label": "Anti-Ship (32\u00d7SM-2 + 24\u00d7ESSM + 4\u00d7Harpoon + 4\u00d7Tp45 + Phalanx)",
+        "label": "Anti-Ship (32×SM-2 + 24×ESSM + 4×Harpoon + 4×Tp45 + Phalanx)",
         "magazines": {
           "sm2": 32,
           "essm": 24,
@@ -2165,7 +2165,7 @@
         }
       }
     },
-    "notes": "APAR phased-array + SMART-L. Mk41 VLS SM-2 MR. German Navy primary AAW platform. Link-16. RCS ~3000m\u00b2.",
+    "notes": "APAR phased-array + SMART-L. Mk41 VLS SM-2 MR. German Navy primary AAW platform. Link-16. RCS ~3000m².",
     "naval_class": "frigate",
     "nato": {
       "dimension": "S",
@@ -2208,21 +2208,21 @@
     },
     "loadout_presets": {
       "kalibr": {
-        "label": "Kalibr Strike (8\u00d7Kalibr + AK-630)",
+        "label": "Kalibr Strike (8×Kalibr + AK-630)",
         "magazines": {
           "kalibr": 8,
           "ak630": 4000
         }
       },
       "anti_ship": {
-        "label": "Anti-Ship (8\u00d7P-800 Oniks + AK-630)",
+        "label": "Anti-Ship (8×P-800 Oniks + AK-630)",
         "magazines": {
           "p800_oniks": 8,
           "ak630": 4000
         }
       }
     },
-    "notes": "860t corvette. Mineral-M OTH targeting. Kalibr VLS x8. No SAM beyond MANPADS. Baltic Fleet frontline strike vessel. RCS ~800m\u00b2.",
+    "notes": "860t corvette. Mineral-M OTH targeting. Kalibr VLS x8. No SAM beyond MANPADS. Baltic Fleet frontline strike vessel. RCS ~800m².",
     "naval_class": "corvette",
     "nato": {
       "dimension": "S",
@@ -2265,7 +2265,7 @@
         }
       }
     },
-    "notes": "Stirling AIP. Thales passive sonar. Extremely difficult to track \u2014 humiliated USS Ronald Reagan battle group 2005 exercise. altitude_m ~5 = snorkel depth. RCS ~10m\u00b2.",
+    "notes": "Stirling AIP. Thales passive sonar. Extremely difficult to track — humiliated USS Ronald Reagan battle group 2005 exercise. altitude_m ~5 = snorkel depth. RCS ~10m².",
     "is_submarine": true,
     "asw_capable": true,
     "naval_class": "submarine",
@@ -2310,7 +2310,7 @@
         }
       }
     },
-    "notes": "Fuel cell AIP. Superior passive sonar. IDAS can engage helicopters from torpedo tube. 2 x Norway (Ula successors ordered as Type 212CD). RCS ~10m\u00b2.",
+    "notes": "Fuel cell AIP. Superior passive sonar. IDAS can engage helicopters from torpedo tube. 2 x Norway (Ula successors ordered as Type 212CD). RCS ~10m².",
     "is_submarine": true,
     "asw_capable": true,
     "naval_class": "submarine",
@@ -2372,7 +2372,7 @@
         "weapon_km": 20
       }
     },
-    "notes": "Improved Kilo. Nickname 'Black Hole' for extremely low acoustic signature. 6x 533mm tubes. Baltic Fleet has four 636.3. RCS ~60m\u00b2 (diesel-electric, larger than AIP).",
+    "notes": "Improved Kilo. Nickname 'Black Hole' for extremely low acoustic signature. 6x 533mm tubes. Baltic Fleet has four 636.3. RCS ~60m² (diesel-electric, larger than AIP).",
     "is_submarine": true,
     "asw_capable": true,
     "naval_class": "submarine",
@@ -2415,7 +2415,7 @@
     },
     "loadout_presets": {
       "aaw_fleet": {
-        "label": "Long-Range AAW (24\u00d7Aster-30 + 24\u00d7CAMM-ER + 8\u00d7RBS-15 Mk4 + 4\u00d7Tp45 + Bofors 57/40mm)",
+        "label": "Long-Range AAW (24×Aster-30 + 24×CAMM-ER + 8×RBS-15 Mk4 + 4×Tp45 + Bofors 57/40mm)",
         "magazines": {
           "aster30": 24,
           "camm_er": 24,
@@ -2426,7 +2426,7 @@
         }
       },
       "aaw_balanced": {
-        "label": "Balanced AAW (16\u00d7Aster-30 + 48\u00d7CAMM-ER + 8\u00d7RBS-15 Mk4 + 4\u00d7Tp45 + Bofors 57/40mm)",
+        "label": "Balanced AAW (16×Aster-30 + 48×CAMM-ER + 8×RBS-15 Mk4 + 4×Tp45 + Bofors 57/40mm)",
         "magazines": {
           "aster30": 16,
           "camm_er": 48,
@@ -2437,7 +2437,7 @@
         }
       },
       "aaw_dense": {
-        "label": "Saturation AAW (8\u00d7Aster-30 + 72\u00d7CAMM-ER + 8\u00d7RBS-15 Mk4 + 4\u00d7Tp45 + Bofors 57/40mm)",
+        "label": "Saturation AAW (8×Aster-30 + 72×CAMM-ER + 8×RBS-15 Mk4 + 4×Tp45 + Bofors 57/40mm)",
         "magazines": {
           "aster30": 8,
           "camm_er": 72,
@@ -2448,7 +2448,7 @@
         }
       }
     },
-    "notes": "Navalgroup FDI selected by Sweden 2023. Swedish spec: full 4\u00d78 Sylver A50 VLS (32 cells). No Aster-15 \u2014 Swedish FDI uses Aster-30 Block 1NT (1/cell) and CAMM-ER tri-packed (3/cell), so 32 cells yield up to 32 Aster-30 or up to 96 CAMM-ER, or any mix. RBS-15 Mk4 in fixed external launchers (always fitted). Sea Fire 300 AESA. Link-16/22. Delivery ~2030-2035.",
+    "notes": "Navalgroup FDI selected by Sweden 2023. Swedish spec: full 4×8 Sylver A50 VLS (32 cells). No Aster-15 — Swedish FDI uses Aster-30 Block 1NT (1/cell) and CAMM-ER tri-packed (3/cell), so 32 cells yield up to 32 Aster-30 or up to 96 CAMM-ER, or any mix. RBS-15 Mk4 in fixed external launchers (always fitted). Sea Fire 300 AESA. Link-16/22. Delivery ~2030-2035.",
     "naval_class": "frigate",
     "nato": {
       "dimension": "S",
@@ -2496,7 +2496,7 @@
         "weapon_km": 250
       }
     },
-    "notes": "4-ship class for Finnish Navy. Saab Sea Giraffe AMB + Hensoldt TRS-4D. Sea Ceptor + ESSM VLS. First delivery ~2027. Link-16. RCS ~500m\u00b2.",
+    "notes": "4-ship class for Finnish Navy. Saab Sea Giraffe AMB + Hensoldt TRS-4D. Sea Ceptor + ESSM VLS. First delivery ~2027. Link-16. RCS ~500m².",
     "naval_class": "corvette",
     "nato": {
       "dimension": "S",
@@ -2540,7 +2540,7 @@
         "weapon_km": 300
       }
     },
-    "notes": "Next-gen Swedish sub. Stirling AIP + Li-ion. Multi-mission lock-out chamber for divers/UUVs. RCS ~8m\u00b2 (even lower than Gotland). First delivery ~2027.",
+    "notes": "Next-gen Swedish sub. Stirling AIP + Li-ion. Multi-mission lock-out chamber for divers/UUVs. RCS ~8m² (even lower than Gotland). First delivery ~2027.",
     "is_submarine": true,
     "asw_capable": true,
     "naval_class": "submarine",
@@ -2593,7 +2593,7 @@
         "weapon_km": 185
       }
     },
-    "notes": "Babcock Arrowhead 140. 3 hulls for Polish Navy. CAMM-ER VLS. NSM anti-ship. Link-16. Delivery ~2028-2032. RCS ~2500m\u00b2.",
+    "notes": "Babcock Arrowhead 140. 3 hulls for Polish Navy. CAMM-ER VLS. NSM anti-ship. Link-16. Delivery ~2028-2032. RCS ~2500m².",
     "naval_class": "frigate",
     "nato": {
       "dimension": "S",
@@ -2638,7 +2638,7 @@
     },
     "loadout_presets": {
       "kalibr": {
-        "label": "Kalibr Strike (16\u00d7Kalibr + 32\u00d79M96E2 + 4\u00d7T-53 + AK-130)",
+        "label": "Kalibr Strike (16×Kalibr + 32×9M96E2 + 4×T-53 + AK-130)",
         "magazines": {
           "kalibr": 16,
           "9m96e2": 32,
@@ -2648,7 +2648,7 @@
         }
       },
       "oniks": {
-        "label": "Anti-Ship (8\u00d7P-800 Oniks + 32\u00d79M96E2 + 4\u00d7T-53 + AK-130)",
+        "label": "Anti-Ship (8×P-800 Oniks + 32×9M96E2 + 4×T-53 + AK-130)",
         "magazines": {
           "p800_oniks": 8,
           "9m96e2": 32,
@@ -2658,7 +2658,7 @@
         }
       },
       "aaw_focus": {
-        "label": "AAW (32\u00d79M96E2 + 32\u00d79M100 + 4\u00d7T-53 + AK-130)",
+        "label": "AAW (32×9M96E2 + 32×9M100 + 4×T-53 + AK-130)",
         "magazines": {
           "9m96e2": 32,
           "9m100": 32,
@@ -2667,7 +2667,7 @@
         }
       }
     },
-    "notes": "Modern stealth-shaped frigate. Poliment AESA 260km. Kalibr/Oniks/Zircon capable. Currently Northern Fleet; modelled for future Baltic redeployment scenario. RCS ~2500m\u00b2 vs 8000 for Slava.",
+    "notes": "Modern stealth-shaped frigate. Poliment AESA 260km. Kalibr/Oniks/Zircon capable. Currently Northern Fleet; modelled for future Baltic redeployment scenario. RCS ~2500m² vs 8000 for Slava.",
     "naval_class": "frigate",
     "nato": {
       "dimension": "S",
@@ -2697,21 +2697,21 @@
     "intercept_missile_speed_kmh": 4800,
     "loadout_presets": {
       "aaw": {
-        "label": "AAW (8\u00d748N6E3 + 16\u00d79M96E2)",
+        "label": "AAW (8×48N6E3 + 16×9M96E2)",
         "magazines": {
           "48n6e3": 8,
           "9m96e2": 16
         }
       },
       "long_range": {
-        "label": "Long-Range (4\u00d740N6 + 8\u00d748N6E3)",
+        "label": "Long-Range (4×40N6 + 8×48N6E3)",
         "magazines": {
           "40n6": 4,
           "48n6e3": 8
         }
       }
     },
-    "notes": "91N6E acquisition radar 600km. 40N6 range 400km vs large targets. No NATO data link. Deployed in Kaliningrad. RCS ~400m\u00b2.",
+    "notes": "91N6E acquisition radar 600km. 40N6 range 400km vs large targets. No NATO data link. Deployed in Kaliningrad. RCS ~400m².",
     "ground_class": "fixed",
     "nato": {
       "dimension": "G",
@@ -2756,7 +2756,7 @@
         "weapon_km": 400
       }
     },
-    "notes": "ABM-capable next-gen SAM. 77N6-N1 interceptor. Tracks hypersonic glide vehicles and satellites. IOC ~2023-25 in limited numbers. No NATO data link. RCS ~400m\u00b2.",
+    "notes": "ABM-capable next-gen SAM. 77N6-N1 interceptor. Tracks hypersonic glide vehicles and satellites. IOC ~2023-25 in limited numbers. No NATO data link. RCS ~400m².",
     "ground_class": "fixed",
     "nato": {
       "dimension": "G",
@@ -2805,7 +2805,7 @@
         "weapon_km": 300
       }
     },
-    "notes": "2 TEL vehicles per battery. Mineral-M OTH cueing. P-800 Oniks Mach 2.5 sea-skimmer. Saturates warship defences. Deployed Kaliningrad + Baltic coast. RCS ~150m\u00b2.",
+    "notes": "2 TEL vehicles per battery. Mineral-M OTH cueing. P-800 Oniks Mach 2.5 sea-skimmer. Saturates warship defences. Deployed Kaliningrad + Baltic coast. RCS ~150m².",
     "ground_class": "fixed",
     "nato": {
       "dimension": "G",
@@ -2846,7 +2846,7 @@
         "weapon_km": 130
       }
     },
-    "notes": "8 TEL vehicles, 16 Kh-35U Uran subsonic sea-skimmer missiles per battery. Kaliningrad primary coastal denial. RCS ~120m\u00b2.",
+    "notes": "8 TEL vehicles, 16 Kh-35U Uran subsonic sea-skimmer missiles per battery. Kaliningrad primary coastal denial. RCS ~120m².",
     "ground_class": "fixed",
     "nato": {
       "dimension": "G",
@@ -2888,7 +2888,7 @@
         "weapon_km": 200
       }
     },
-    "notes": "Saab RBS-15 Mk3. Land-target capable. Link-16. Swedish Amphibious Corps + Finnish Coastal Brigade. RCS ~100m\u00b2.",
+    "notes": "Saab RBS-15 Mk3. Land-target capable. Link-16. Swedish Amphibious Corps + Finnish Coastal Brigade. RCS ~100m².",
     "ground_class": "fixed",
     "nato": {
       "dimension": "G",
@@ -2923,7 +2923,7 @@
         }
       }
     },
-    "notes": "TRML-4D AESA radar 250km detection. 40km engagement. High pk vs cruise missiles and UAVs. GBAD data link. Supplied to Ukraine; ordered by multiple NATO states. RCS ~80m\u00b2.",
+    "notes": "TRML-4D AESA radar 250km detection. 40km engagement. High pk vs cruise missiles and UAVs. GBAD data link. Supplied to Ukraine; ordered by multiple NATO states. RCS ~80m².",
     "ground_class": "fixed",
     "nato": {
       "dimension": "G",
@@ -2956,7 +2956,7 @@
         }
       }
     },
-    "notes": "2A46M-5. Sosna-U thermal. Kontakt-5 ERA. Most common Russian MBT in Western Military District. RCS ~35m\u00b2.",
+    "notes": "2A46M-5. Sosna-U thermal. Kontakt-5 ERA. Most common Russian MBT in Western Military District. RCS ~35m².",
     "ground_class": "armor",
     "nato": {
       "dimension": "G",
@@ -2989,7 +2989,7 @@
         }
       }
     },
-    "notes": "Unmanned turret. Afganit APS. Malachit composite. Karat EW suite. Limited production as of 2025. RCS ~30m\u00b2 (reduced-signature shaping).",
+    "notes": "Unmanned turret. Afganit APS. Malachit composite. Karat EW suite. Limited production as of 2025. RCS ~30m² (reduced-signature shaping).",
     "ground_class": "armor",
     "nato": {
       "dimension": "G",
@@ -3022,7 +3022,7 @@
         }
       }
     },
-    "notes": "Samsung/Hyundai Rotem. KAPS APS. 800 ordered by Poland (K2 + K2PL local build). Digital BMS. RCS ~45m\u00b2.",
+    "notes": "Samsung/Hyundai Rotem. KAPS APS. 800 ordered by Poland (K2 + K2PL local build). Digital BMS. RCS ~45m².",
     "ground_class": "armor",
     "nato": {
       "dimension": "G",
@@ -3055,7 +3055,7 @@
         }
       }
     },
-    "notes": "Rh-120/L55A1. SPECTUS commander sight. Urban kit. Better protected than 2A6. Germany, Canada, Netherlands. RCS ~50m\u00b2.",
+    "notes": "Rh-120/L55A1. SPECTUS commander sight. Urban kit. Better protected than 2A6. Germany, Canada, Netherlands. RCS ~50m².",
     "ground_class": "armor",
     "nato": {
       "dimension": "G",
@@ -3090,7 +3090,7 @@
         }
       }
     },
-    "notes": "40mm Bofors auto-cannon effective vs light aircraft/helicopters. BILL-2 top-attack ATGM. C2 data link. Swedish Army primary IFV. RCS ~20m\u00b2.",
+    "notes": "40mm Bofors auto-cannon effective vs light aircraft/helicopters. BILL-2 top-attack ATGM. C2 data link. Swedish Army primary IFV. RCS ~20m².",
     "ground_class": "armor",
     "nato": {
       "dimension": "G",
@@ -3129,7 +3129,7 @@
         }
       }
     },
-    "notes": "Volvo A30 6\u00d76. Automated loading (3 rounds in 15 sec). Shoot-and-scoot 30 sec. Excalibur GPS 60km. AFATDS/BFSA data link. RCS ~15m\u00b2.",
+    "notes": "Volvo A30 6×6. Automated loading (3 rounds in 15 sec). Shoot-and-scoot 30 sec. Excalibur GPS 60km. AFATDS/BFSA data link. RCS ~15m².",
     "ground_class": "fixed",
     "nato": {
       "dimension": "G",
@@ -3168,7 +3168,7 @@
         }
       }
     },
-    "notes": "155mm/52 cal. 10 rounds/min burst. V-LAP 56km. ADLER/ATLAS data link. Tracked. Most powerful SPH in NATO service. RCS ~20m\u00b2.",
+    "notes": "155mm/52 cal. 10 rounds/min burst. V-LAP 56km. ADLER/ATLAS data link. Tracked. Most powerful SPH in NATO service. RCS ~20m².",
     "ground_class": "fixed",
     "nato": {
       "dimension": "G",
@@ -3188,7 +3188,27 @@
       "target_classes": [
         "air"
       ],
-      "weapon_class": "bvr_missile"
+      "weapon_class": "bvr_missile",
+      "pk_function": {
+        "pk_base": 0.92,
+        "range_model": {
+          "type": "linear_decay",
+          "pk_at_max_range": 0.7,
+          "no_escape_zone_km": 60
+        },
+        "target_factors": {
+          "air": 1.0,
+          "cruise_missile": 0.2,
+          "air_missile": 0.15
+        },
+        "speed_factor": {
+          "pk_per_mach_penalty": 0.02
+        },
+        "rcs_factor": {
+          "reference_rcs_m2": 5.0,
+          "exponent": 0.25
+        }
+      }
     },
     "aim120d": {
       "label": "AIM-120D AMRAAM",
@@ -3201,7 +3221,27 @@
       "target_classes": [
         "air"
       ],
-      "weapon_class": "bvr_missile"
+      "weapon_class": "bvr_missile",
+      "pk_function": {
+        "pk_base": 0.88,
+        "range_model": {
+          "type": "linear_decay",
+          "pk_at_max_range": 0.28,
+          "no_escape_zone_km": 25
+        },
+        "target_factors": {
+          "air": 1.0,
+          "cruise_missile": 0.15,
+          "air_missile": 0.12
+        },
+        "speed_factor": {
+          "pk_per_mach_penalty": 0.07
+        },
+        "rcs_factor": {
+          "reference_rcs_m2": 5.0,
+          "exponent": 0.25
+        }
+      }
     },
     "aim120c7": {
       "label": "AIM-120C-7 AMRAAM",
@@ -3214,7 +3254,27 @@
       "target_classes": [
         "air"
       ],
-      "weapon_class": "bvr_missile"
+      "weapon_class": "bvr_missile",
+      "pk_function": {
+        "pk_base": 0.85,
+        "range_model": {
+          "type": "linear_decay",
+          "pk_at_max_range": 0.22,
+          "no_escape_zone_km": 20
+        },
+        "target_factors": {
+          "air": 1.0,
+          "cruise_missile": 0.12,
+          "air_missile": 0.1
+        },
+        "speed_factor": {
+          "pk_per_mach_penalty": 0.08
+        },
+        "rcs_factor": {
+          "reference_rcs_m2": 5.0,
+          "exponent": 0.25
+        }
+      }
     },
     "r77_1": {
       "label": "R-77-1 (AA-12 Adder-1)",
@@ -3227,7 +3287,27 @@
       "target_classes": [
         "air"
       ],
-      "weapon_class": "bvr_missile"
+      "weapon_class": "bvr_missile",
+      "pk_function": {
+        "pk_base": 0.82,
+        "range_model": {
+          "type": "linear_decay",
+          "pk_at_max_range": 0.2,
+          "no_escape_zone_km": 20
+        },
+        "target_factors": {
+          "air": 1.0,
+          "cruise_missile": 0.1,
+          "air_missile": 0.08
+        },
+        "speed_factor": {
+          "pk_per_mach_penalty": 0.08
+        },
+        "rcs_factor": {
+          "reference_rcs_m2": 5.0,
+          "exponent": 0.25
+        }
+      }
     },
     "r37m": {
       "label": "R-37M (AA-13 Axehead)",
@@ -3240,7 +3320,27 @@
       "target_classes": [
         "air"
       ],
-      "weapon_class": "bvr_missile"
+      "weapon_class": "bvr_missile",
+      "pk_function": {
+        "pk_base": 0.75,
+        "range_model": {
+          "type": "linear_decay",
+          "pk_at_max_range": 0.15,
+          "no_escape_zone_km": 30
+        },
+        "target_factors": {
+          "air": 1.0,
+          "cruise_missile": 0.08,
+          "air_missile": 0.05
+        },
+        "speed_factor": {
+          "pk_per_mach_penalty": 0.1
+        },
+        "rcs_factor": {
+          "reference_rcs_m2": 5.0,
+          "exponent": 0.25
+        }
+      }
     },
     "r77": {
       "label": "R-77 (AA-12 Adder)",
@@ -3253,7 +3353,27 @@
       "target_classes": [
         "air"
       ],
-      "weapon_class": "bvr_missile"
+      "weapon_class": "bvr_missile",
+      "pk_function": {
+        "pk_base": 0.78,
+        "range_model": {
+          "type": "linear_decay",
+          "pk_at_max_range": 0.18,
+          "no_escape_zone_km": 15
+        },
+        "target_factors": {
+          "air": 1.0,
+          "cruise_missile": 0.1,
+          "air_missile": 0.08
+        },
+        "speed_factor": {
+          "pk_per_mach_penalty": 0.09
+        },
+        "rcs_factor": {
+          "reference_rcs_m2": 5.0,
+          "exponent": 0.25
+        }
+      }
     },
     "iris_t_air": {
       "label": "IRIS-T WVR",
@@ -3266,7 +3386,27 @@
       "target_classes": [
         "air"
       ],
-      "weapon_class": "wvr_missile"
+      "weapon_class": "wvr_missile",
+      "pk_function": {
+        "pk_base": 0.9,
+        "range_model": {
+          "type": "linear_decay",
+          "pk_at_max_range": 0.8,
+          "no_escape_zone_km": 4
+        },
+        "target_factors": {
+          "air": 1.0,
+          "cruise_missile": 0.15,
+          "air_missile": 0.1
+        },
+        "speed_factor": {
+          "pk_per_mach_penalty": 0.04
+        },
+        "rcs_factor": {
+          "reference_rcs_m2": 5.0,
+          "exponent": 0.08
+        }
+      }
     },
     "aim9x": {
       "label": "AIM-9X Sidewinder",
@@ -3279,7 +3419,27 @@
       "target_classes": [
         "air"
       ],
-      "weapon_class": "wvr_missile"
+      "weapon_class": "wvr_missile",
+      "pk_function": {
+        "pk_base": 0.92,
+        "range_model": {
+          "type": "linear_decay",
+          "pk_at_max_range": 0.78,
+          "no_escape_zone_km": 6
+        },
+        "target_factors": {
+          "air": 1.0,
+          "cruise_missile": 0.18,
+          "air_missile": 0.12
+        },
+        "speed_factor": {
+          "pk_per_mach_penalty": 0.04
+        },
+        "rcs_factor": {
+          "reference_rcs_m2": 5.0,
+          "exponent": 0.06
+        }
+      }
     },
     "r74m2": {
       "label": "R-74M2 (AA-11 Archer)",
@@ -3292,7 +3452,27 @@
       "target_classes": [
         "air"
       ],
-      "weapon_class": "wvr_missile"
+      "weapon_class": "wvr_missile",
+      "pk_function": {
+        "pk_base": 0.9,
+        "range_model": {
+          "type": "linear_decay",
+          "pk_at_max_range": 0.72,
+          "no_escape_zone_km": 5
+        },
+        "target_factors": {
+          "air": 1.0,
+          "cruise_missile": 0.15,
+          "air_missile": 0.1
+        },
+        "speed_factor": {
+          "pk_per_mach_penalty": 0.05
+        },
+        "rcs_factor": {
+          "reference_rcs_m2": 5.0,
+          "exponent": 0.07
+        }
+      }
     },
     "jsm": {
       "label": "JSM (Joint Strike Missile)",
@@ -3306,7 +3486,17 @@
         "naval",
         "ground_fixed"
       ],
-      "weapon_class": "cruise_ship"
+      "weapon_class": "cruise_ship",
+      "pk_function": {
+        "pk_base": 0.88,
+        "range_model": {
+          "type": "fixed"
+        },
+        "target_factors": {
+          "sea_surface": 1.0,
+          "ground": 0.7
+        }
+      }
     },
     "rbs15mk3": {
       "label": "RBS-15 Mk3",
@@ -3319,7 +3509,17 @@
       "target_classes": [
         "naval"
       ],
-      "weapon_class": "cruise_ship"
+      "weapon_class": "cruise_ship",
+      "pk_function": {
+        "pk_base": 0.85,
+        "range_model": {
+          "type": "fixed"
+        },
+        "target_factors": {
+          "sea_surface": 1.0,
+          "ground": 0.55
+        }
+      }
     },
     "rbs15mk4": {
       "label": "RBS-15 Mk4 (Gungnir)",
@@ -3333,7 +3533,17 @@
         "naval",
         "ground_fixed"
       ],
-      "weapon_class": "cruise_ship"
+      "weapon_class": "cruise_ship",
+      "pk_function": {
+        "pk_base": 0.88,
+        "range_model": {
+          "type": "fixed"
+        },
+        "target_factors": {
+          "sea_surface": 1.0,
+          "ground": 0.6
+        }
+      }
     },
     "nsm": {
       "label": "NSM (Naval Strike Missile)",
@@ -3346,7 +3556,17 @@
       "target_classes": [
         "naval"
       ],
-      "weapon_class": "cruise_ship"
+      "weapon_class": "cruise_ship",
+      "pk_function": {
+        "pk_base": 0.85,
+        "range_model": {
+          "type": "fixed"
+        },
+        "target_factors": {
+          "sea_surface": 1.0,
+          "ground": 0.5
+        }
+      }
     },
     "harpoon_blk2": {
       "label": "Harpoon Block II+",
@@ -3359,7 +3579,16 @@
       "target_classes": [
         "naval"
       ],
-      "weapon_class": "cruise_ship"
+      "weapon_class": "cruise_ship",
+      "pk_function": {
+        "pk_base": 0.82,
+        "range_model": {
+          "type": "fixed"
+        },
+        "target_factors": {
+          "sea_surface": 1.0
+        }
+      }
     },
     "p800_oniks": {
       "label": "P-800 Oniks (Yakhont)",
@@ -3372,7 +3601,16 @@
       "target_classes": [
         "naval"
       ],
-      "weapon_class": "cruise_ship"
+      "weapon_class": "cruise_ship",
+      "pk_function": {
+        "pk_base": 0.88,
+        "range_model": {
+          "type": "fixed"
+        },
+        "target_factors": {
+          "sea_surface": 1.0
+        }
+      }
     },
     "p1000_vulkan": {
       "label": "P-1000 Vulkan",
@@ -3385,7 +3623,16 @@
       "target_classes": [
         "naval"
       ],
-      "weapon_class": "cruise_ship"
+      "weapon_class": "cruise_ship",
+      "pk_function": {
+        "pk_base": 0.82,
+        "range_model": {
+          "type": "fixed"
+        },
+        "target_factors": {
+          "sea_surface": 1.0
+        }
+      }
     },
     "kalibr": {
       "label": "Kalibr 3M-54 (Klub-K)",
@@ -3399,7 +3646,17 @@
         "naval",
         "ground_fixed"
       ],
-      "weapon_class": "cruise_ship"
+      "weapon_class": "cruise_ship",
+      "pk_function": {
+        "pk_base": 0.85,
+        "range_model": {
+          "type": "fixed"
+        },
+        "target_factors": {
+          "ground": 1.0,
+          "sea_surface": 0.7
+        }
+      }
     },
     "kh35u": {
       "label": "Kh-35U (Uran)",
@@ -3412,7 +3669,17 @@
       "target_classes": [
         "naval"
       ],
-      "weapon_class": "cruise_ship"
+      "weapon_class": "cruise_ship",
+      "pk_function": {
+        "pk_base": 0.8,
+        "range_model": {
+          "type": "fixed"
+        },
+        "target_factors": {
+          "sea_surface": 1.0,
+          "ground": 0.4
+        }
+      }
     },
     "jdam_gbu38": {
       "label": "JDAM GBU-38",
@@ -3426,7 +3693,19 @@
         "ground_armor",
         "ground_fixed"
       ],
-      "weapon_class": "bomb_gp"
+      "weapon_class": "bomb_gp",
+      "pk_function": {
+        "pk_base": 0.88,
+        "range_model": {
+          "type": "linear_decay",
+          "pk_at_max_range": 0.7,
+          "no_escape_zone_km": 3
+        },
+        "target_factors": {
+          "ground": 1.0,
+          "sea_surface": 0.65
+        }
+      }
     },
     "sdb_gbu39": {
       "label": "SDB GBU-39",
@@ -3440,7 +3719,19 @@
         "ground_armor",
         "ground_fixed"
       ],
-      "weapon_class": "bomb_prec"
+      "weapon_class": "bomb_prec",
+      "pk_function": {
+        "pk_base": 0.88,
+        "range_model": {
+          "type": "linear_decay",
+          "pk_at_max_range": 0.65,
+          "no_escape_zone_km": 5
+        },
+        "target_factors": {
+          "ground": 1.0,
+          "sea_surface": 0.5
+        }
+      }
     },
     "taurus": {
       "label": "Taurus KEPD-350",
@@ -3453,7 +3744,17 @@
       "target_classes": [
         "ground_fixed"
       ],
-      "weapon_class": "cruise_land"
+      "weapon_class": "cruise_land",
+      "pk_function": {
+        "pk_base": 0.88,
+        "range_model": {
+          "type": "fixed"
+        },
+        "target_factors": {
+          "ground": 1.0,
+          "sea_surface": 0.5
+        }
+      }
     },
     "kh31p": {
       "label": "Kh-31P (anti-radiation)",
@@ -3466,7 +3767,18 @@
       "target_classes": [
         "ground_fixed"
       ],
-      "weapon_class": "sead"
+      "weapon_class": "sead",
+      "pk_function": {
+        "pk_base": 0.82,
+        "range_model": {
+          "type": "linear_decay",
+          "pk_at_max_range": 0.6,
+          "no_escape_zone_km": 8
+        },
+        "target_factors": {
+          "ground": 1.0
+        }
+      }
     },
     "kh29t": {
       "label": "Kh-29T",
@@ -3480,7 +3792,19 @@
         "ground_armor",
         "ground_fixed"
       ],
-      "weapon_class": "bomb_prec"
+      "weapon_class": "bomb_prec",
+      "pk_function": {
+        "pk_base": 0.82,
+        "range_model": {
+          "type": "linear_decay",
+          "pk_at_max_range": 0.55,
+          "no_escape_zone_km": 4
+        },
+        "target_factors": {
+          "ground": 1.0,
+          "sea_surface": 0.6
+        }
+      }
     },
     "iskander_bm": {
       "label": "Iskander-M Ballistic (9M723)",
@@ -3494,7 +3818,17 @@
         "ground_armor",
         "ground_fixed"
       ],
-      "weapon_class": "ballistic"
+      "weapon_class": "ballistic",
+      "pk_function": {
+        "pk_base": 0.85,
+        "range_model": {
+          "type": "fixed"
+        },
+        "target_factors": {
+          "ground": 1.0,
+          "sea_surface": 0.4
+        }
+      }
     },
     "iskander_kr": {
       "label": "Iskander-K Cruise (9M729)",
@@ -3507,7 +3841,16 @@
       "target_classes": [
         "ground_fixed"
       ],
-      "weapon_class": "cruise_land"
+      "weapon_class": "cruise_land",
+      "pk_function": {
+        "pk_base": 0.88,
+        "range_model": {
+          "type": "fixed"
+        },
+        "target_factors": {
+          "ground": 1.0
+        }
+      }
     },
     "gmlrs": {
       "label": "GMLRS M31 (70 km)",
@@ -3521,7 +3864,16 @@
         "ground_armor",
         "ground_fixed"
       ],
-      "weapon_class": "ballistic"
+      "weapon_class": "ballistic",
+      "pk_function": {
+        "pk_base": 0.85,
+        "range_model": {
+          "type": "fixed"
+        },
+        "target_factors": {
+          "ground": 1.0
+        }
+      }
     },
     "atacms": {
       "label": "ATACMS MGM-140 (165 km)",
@@ -3535,7 +3887,17 @@
         "ground_armor",
         "ground_fixed"
       ],
-      "weapon_class": "ballistic"
+      "weapon_class": "ballistic",
+      "pk_function": {
+        "pk_base": 0.82,
+        "range_model": {
+          "type": "fixed"
+        },
+        "target_factors": {
+          "ground": 1.0,
+          "sea_surface": 0.4
+        }
+      }
     },
     "tomahawk": {
       "label": "BGM-109 Tomahawk (TLAM)",
@@ -3548,7 +3910,16 @@
       "target_classes": [
         "ground_fixed"
       ],
-      "weapon_class": "cruise_land"
+      "weapon_class": "cruise_land",
+      "pk_function": {
+        "pk_base": 0.9,
+        "range_model": {
+          "type": "fixed"
+        },
+        "target_factors": {
+          "ground": 1.0
+        }
+      }
     },
     "sm6": {
       "label": "SM-6 / RIM-174 ERAM",
@@ -3565,7 +3936,28 @@
         "ballistic_missile"
       ],
       "weapon_class": "sam",
-      "can_intercept_missiles": true
+      "can_intercept_missiles": true,
+      "pk_function": {
+        "pk_base": 0.85,
+        "range_model": {
+          "type": "linear_decay",
+          "pk_at_max_range": 0.45,
+          "no_escape_zone_km": 20
+        },
+        "target_factors": {
+          "air": 1.0,
+          "cruise_missile": 0.8,
+          "air_missile": 0.65,
+          "ballistic_missile": 0.35
+        },
+        "speed_factor": {
+          "pk_per_mach_penalty": 0.02
+        },
+        "rcs_factor": {
+          "reference_rcs_m2": 5.0,
+          "exponent": 0.25
+        }
+      }
     },
     "sm2": {
       "label": "SM-2 Block IIIC",
@@ -3580,7 +3972,26 @@
         "cruise_missile"
       ],
       "weapon_class": "sam",
-      "can_intercept_missiles": true
+      "can_intercept_missiles": true,
+      "pk_function": {
+        "pk_base": 0.82,
+        "range_model": {
+          "type": "linear_decay",
+          "pk_at_max_range": 0.4,
+          "no_escape_zone_km": 15
+        },
+        "target_factors": {
+          "air": 1.0,
+          "cruise_missile": 0.7
+        },
+        "speed_factor": {
+          "pk_per_mach_penalty": 0.04
+        },
+        "rcs_factor": {
+          "reference_rcs_m2": 5.0,
+          "exponent": 0.25
+        }
+      }
     },
     "essm": {
       "label": "ESSM Block 2 (RIM-162)",
@@ -3595,7 +4006,27 @@
         "cruise_missile"
       ],
       "weapon_class": "sam",
-      "can_intercept_missiles": true
+      "can_intercept_missiles": true,
+      "pk_function": {
+        "pk_base": 0.85,
+        "range_model": {
+          "type": "linear_decay",
+          "pk_at_max_range": 0.6,
+          "no_escape_zone_km": 8
+        },
+        "target_factors": {
+          "air": 1.0,
+          "cruise_missile": 0.82,
+          "air_missile": 0.6
+        },
+        "speed_factor": {
+          "pk_per_mach_penalty": 0.02
+        },
+        "rcs_factor": {
+          "reference_rcs_m2": 5.0,
+          "exponent": 0.25
+        }
+      }
     },
     "aster30": {
       "label": "Aster-30 Block 1NT",
@@ -3610,7 +4041,28 @@
         "cruise_missile"
       ],
       "weapon_class": "sam",
-      "can_intercept_missiles": true
+      "can_intercept_missiles": true,
+      "pk_function": {
+        "pk_base": 0.88,
+        "range_model": {
+          "type": "linear_decay",
+          "pk_at_max_range": 0.55,
+          "no_escape_zone_km": 12
+        },
+        "target_factors": {
+          "air": 1.0,
+          "cruise_missile": 0.85,
+          "air_missile": 0.72,
+          "ballistic_missile": 0.4
+        },
+        "speed_factor": {
+          "pk_per_mach_penalty": 0.015
+        },
+        "rcs_factor": {
+          "reference_rcs_m2": 5.0,
+          "exponent": 0.25
+        }
+      }
     },
     "aster15": {
       "label": "Aster-15",
@@ -3625,7 +4077,27 @@
         "cruise_missile"
       ],
       "weapon_class": "sam",
-      "can_intercept_missiles": true
+      "can_intercept_missiles": true,
+      "pk_function": {
+        "pk_base": 0.85,
+        "range_model": {
+          "type": "linear_decay",
+          "pk_at_max_range": 0.65,
+          "no_escape_zone_km": 6
+        },
+        "target_factors": {
+          "air": 1.0,
+          "cruise_missile": 0.8,
+          "air_missile": 0.65
+        },
+        "speed_factor": {
+          "pk_per_mach_penalty": 0.02
+        },
+        "rcs_factor": {
+          "reference_rcs_m2": 5.0,
+          "exponent": 0.25
+        }
+      }
     },
     "camm": {
       "label": "CAMM (Sea Ceptor)",
@@ -3640,7 +4112,27 @@
         "cruise_missile"
       ],
       "weapon_class": "sam",
-      "can_intercept_missiles": true
+      "can_intercept_missiles": true,
+      "pk_function": {
+        "pk_base": 0.9,
+        "range_model": {
+          "type": "linear_decay",
+          "pk_at_max_range": 0.65,
+          "no_escape_zone_km": 5
+        },
+        "target_factors": {
+          "air": 1.0,
+          "cruise_missile": 0.85,
+          "air_missile": 0.7
+        },
+        "speed_factor": {
+          "pk_per_mach_penalty": 0.015
+        },
+        "rcs_factor": {
+          "reference_rcs_m2": 5.0,
+          "exponent": 0.2
+        }
+      }
     },
     "camm_er": {
       "label": "CAMM-ER",
@@ -3655,7 +4147,27 @@
         "cruise_missile"
       ],
       "weapon_class": "sam",
-      "can_intercept_missiles": true
+      "can_intercept_missiles": true,
+      "pk_function": {
+        "pk_base": 0.88,
+        "range_model": {
+          "type": "linear_decay",
+          "pk_at_max_range": 0.6,
+          "no_escape_zone_km": 10
+        },
+        "target_factors": {
+          "air": 1.0,
+          "cruise_missile": 0.82,
+          "air_missile": 0.65
+        },
+        "speed_factor": {
+          "pk_per_mach_penalty": 0.02
+        },
+        "rcs_factor": {
+          "reference_rcs_m2": 5.0,
+          "exponent": 0.25
+        }
+      }
     },
     "s300f_rif": {
       "label": "S-300F Rif-M",
@@ -3670,7 +4182,28 @@
         "cruise_missile"
       ],
       "weapon_class": "sam",
-      "can_intercept_missiles": true
+      "can_intercept_missiles": true,
+      "pk_function": {
+        "pk_base": 0.78,
+        "range_model": {
+          "type": "linear_decay",
+          "pk_at_max_range": 0.28,
+          "no_escape_zone_km": 15
+        },
+        "target_factors": {
+          "air": 1.0,
+          "cruise_missile": 0.65,
+          "air_missile": 0.4,
+          "ballistic_missile": 0.15
+        },
+        "speed_factor": {
+          "pk_per_mach_penalty": 0.04
+        },
+        "rcs_factor": {
+          "reference_rcs_m2": 5.0,
+          "exponent": 0.25
+        }
+      }
     },
     "48n6e3": {
       "label": "48N6E3 (S-400 main SAM)",
@@ -3685,7 +4218,28 @@
         "cruise_missile"
       ],
       "weapon_class": "sam",
-      "can_intercept_missiles": true
+      "can_intercept_missiles": true,
+      "pk_function": {
+        "pk_base": 0.8,
+        "range_model": {
+          "type": "linear_decay",
+          "pk_at_max_range": 0.3,
+          "no_escape_zone_km": 20
+        },
+        "target_factors": {
+          "air": 1.0,
+          "cruise_missile": 0.75,
+          "air_missile": 0.5,
+          "ballistic_missile": 0.25
+        },
+        "speed_factor": {
+          "pk_per_mach_penalty": 0.03
+        },
+        "rcs_factor": {
+          "reference_rcs_m2": 5.0,
+          "exponent": 0.25
+        }
+      }
     },
     "40n6": {
       "label": "40N6 (S-400 ultra-long)",
@@ -3699,7 +4253,27 @@
         "air"
       ],
       "weapon_class": "sam",
-      "can_intercept_missiles": true
+      "can_intercept_missiles": true,
+      "pk_function": {
+        "pk_base": 0.75,
+        "range_model": {
+          "type": "linear_decay",
+          "pk_at_max_range": 0.2,
+          "no_escape_zone_km": 50
+        },
+        "target_factors": {
+          "air": 1.0,
+          "cruise_missile": 0.6,
+          "ballistic_missile": 0.2
+        },
+        "speed_factor": {
+          "pk_per_mach_penalty": 0.04
+        },
+        "rcs_factor": {
+          "reference_rcs_m2": 5.0,
+          "exponent": 0.25
+        }
+      }
     },
     "9m96e2": {
       "label": "9M96E2 (med-SAM)",
@@ -3715,7 +4289,28 @@
         "air_missile"
       ],
       "weapon_class": "sam",
-      "can_intercept_missiles": true
+      "can_intercept_missiles": true,
+      "pk_function": {
+        "pk_base": 0.85,
+        "range_model": {
+          "type": "linear_decay",
+          "pk_at_max_range": 0.55,
+          "no_escape_zone_km": 15
+        },
+        "target_factors": {
+          "air": 1.0,
+          "cruise_missile": 0.88,
+          "air_missile": 0.7,
+          "ballistic_missile": 0.45
+        },
+        "speed_factor": {
+          "pk_per_mach_penalty": 0.02
+        },
+        "rcs_factor": {
+          "reference_rcs_m2": 5.0,
+          "exponent": 0.25
+        }
+      }
     },
     "9m96e": {
       "label": "9M96E (short SAM)",
@@ -3730,7 +4325,28 @@
         "cruise_missile"
       ],
       "weapon_class": "sam",
-      "can_intercept_missiles": true
+      "can_intercept_missiles": true,
+      "pk_function": {
+        "pk_base": 0.82,
+        "range_model": {
+          "type": "linear_decay",
+          "pk_at_max_range": 0.5,
+          "no_escape_zone_km": 8
+        },
+        "target_factors": {
+          "air": 1.0,
+          "cruise_missile": 0.85,
+          "air_missile": 0.65,
+          "ballistic_missile": 0.35
+        },
+        "speed_factor": {
+          "pk_per_mach_penalty": 0.025
+        },
+        "rcs_factor": {
+          "reference_rcs_m2": 5.0,
+          "exponent": 0.25
+        }
+      }
     },
     "pac3_mse": {
       "label": "PAC-3 MSE (Patriot)",
@@ -3746,7 +4362,28 @@
         "ballistic_missile"
       ],
       "weapon_class": "sam",
-      "can_intercept_missiles": true
+      "can_intercept_missiles": true,
+      "pk_function": {
+        "pk_base": 0.88,
+        "range_model": {
+          "type": "linear_decay",
+          "pk_at_max_range": 0.55,
+          "no_escape_zone_km": 8
+        },
+        "target_factors": {
+          "air": 1.0,
+          "cruise_missile": 0.82,
+          "air_missile": 0.7,
+          "ballistic_missile": 0.8
+        },
+        "speed_factor": {
+          "pk_per_mach_penalty": 0.005
+        },
+        "rcs_factor": {
+          "reference_rcs_m2": 5.0,
+          "exponent": 0.15
+        }
+      }
     },
     "amraam_er": {
       "label": "AMRAAM-ER (NASAMS)",
@@ -3761,7 +4398,27 @@
         "cruise_missile"
       ],
       "weapon_class": "sam",
-      "can_intercept_missiles": true
+      "can_intercept_missiles": true,
+      "pk_function": {
+        "pk_base": 0.87,
+        "range_model": {
+          "type": "linear_decay",
+          "pk_at_max_range": 0.5,
+          "no_escape_zone_km": 15
+        },
+        "target_factors": {
+          "air": 1.0,
+          "cruise_missile": 0.78,
+          "air_missile": 0.6
+        },
+        "speed_factor": {
+          "pk_per_mach_penalty": 0.04
+        },
+        "rcs_factor": {
+          "reference_rcs_m2": 5.0,
+          "exponent": 0.25
+        }
+      }
     },
     "iris_t_sl": {
       "label": "IRIS-T SLM",
@@ -3776,7 +4433,27 @@
         "cruise_missile"
       ],
       "weapon_class": "sam",
-      "can_intercept_missiles": true
+      "can_intercept_missiles": true,
+      "pk_function": {
+        "pk_base": 0.88,
+        "range_model": {
+          "type": "linear_decay",
+          "pk_at_max_range": 0.7,
+          "no_escape_zone_km": 6
+        },
+        "target_factors": {
+          "air": 1.0,
+          "cruise_missile": 0.82,
+          "air_missile": 0.65
+        },
+        "speed_factor": {
+          "pk_per_mach_penalty": 0.03
+        },
+        "rcs_factor": {
+          "reference_rcs_m2": 5.0,
+          "exponent": 0.15
+        }
+      }
     },
     "9m317me": {
       "label": "9M317ME (Buk-M3)",
@@ -3791,7 +4468,27 @@
         "cruise_missile"
       ],
       "weapon_class": "sam",
-      "can_intercept_missiles": true
+      "can_intercept_missiles": true,
+      "pk_function": {
+        "pk_base": 0.78,
+        "range_model": {
+          "type": "linear_decay",
+          "pk_at_max_range": 0.35,
+          "no_escape_zone_km": 10
+        },
+        "target_factors": {
+          "air": 1.0,
+          "cruise_missile": 0.65,
+          "air_missile": 0.45
+        },
+        "speed_factor": {
+          "pk_per_mach_penalty": 0.04
+        },
+        "rcs_factor": {
+          "reference_rcs_m2": 5.0,
+          "exponent": 0.25
+        }
+      }
     },
     "57e6": {
       "label": "57E6 (Pantsir-S1 SAM)",
@@ -3806,7 +4503,27 @@
         "cruise_missile"
       ],
       "weapon_class": "sam",
-      "can_intercept_missiles": true
+      "can_intercept_missiles": true,
+      "pk_function": {
+        "pk_base": 0.8,
+        "range_model": {
+          "type": "linear_decay",
+          "pk_at_max_range": 0.55,
+          "no_escape_zone_km": 4
+        },
+        "target_factors": {
+          "air": 1.0,
+          "cruise_missile": 0.9,
+          "air_missile": 0.75
+        },
+        "speed_factor": {
+          "pk_per_mach_penalty": 0.02
+        },
+        "rcs_factor": {
+          "reference_rcs_m2": 5.0,
+          "exponent": 0.2
+        }
+      }
     },
     "9m100": {
       "label": "9M100 (PDMS close SAM)",
@@ -3821,7 +4538,27 @@
         "cruise_missile"
       ],
       "weapon_class": "sam",
-      "can_intercept_missiles": true
+      "can_intercept_missiles": true,
+      "pk_function": {
+        "pk_base": 0.88,
+        "range_model": {
+          "type": "linear_decay",
+          "pk_at_max_range": 0.72,
+          "no_escape_zone_km": 4
+        },
+        "target_factors": {
+          "air": 1.0,
+          "cruise_missile": 0.85,
+          "air_missile": 0.7
+        },
+        "speed_factor": {
+          "pk_per_mach_penalty": 0.015
+        },
+        "rcs_factor": {
+          "reference_rcs_m2": 5.0,
+          "exponent": 0.18
+        }
+      }
     },
     "bofors57": {
       "label": "Bofors 57mm Mk3",
@@ -3837,7 +4574,22 @@
         "cruise_missile"
       ],
       "weapon_class": "gun",
-      "can_intercept_missiles": true
+      "can_intercept_missiles": true,
+      "pk_function": {
+        "pk_base": 0.7,
+        "range_model": {
+          "type": "effective_range"
+        },
+        "target_factors": {
+          "air": 0.85,
+          "cruise_missile": 0.75,
+          "sea_surface": 0.6,
+          "ground": 0.4
+        },
+        "speed_factor": {
+          "pk_per_mach_penalty": 0.1
+        }
+      }
     },
     "bofors40": {
       "label": "Bofors 40mm Mk4 CIWS",
@@ -3853,7 +4605,21 @@
         "cruise_missile"
       ],
       "weapon_class": "gun",
-      "can_intercept_missiles": true
+      "can_intercept_missiles": true,
+      "pk_function": {
+        "pk_base": 0.65,
+        "range_model": {
+          "type": "effective_range"
+        },
+        "target_factors": {
+          "air": 0.7,
+          "cruise_missile": 0.65,
+          "sea_surface": 0.4
+        },
+        "speed_factor": {
+          "pk_per_mach_penalty": 0.12
+        }
+      }
     },
     "ak130": {
       "label": "AK-130 (130mm twin)",
@@ -3869,7 +4635,22 @@
         "cruise_missile"
       ],
       "weapon_class": "gun",
-      "can_intercept_missiles": true
+      "can_intercept_missiles": true,
+      "pk_function": {
+        "pk_base": 0.65,
+        "range_model": {
+          "type": "effective_range"
+        },
+        "target_factors": {
+          "air": 0.75,
+          "cruise_missile": 0.7,
+          "sea_surface": 0.55,
+          "ground": 0.4
+        },
+        "speed_factor": {
+          "pk_per_mach_penalty": 0.1
+        }
+      }
     },
     "phalanx": {
       "label": "Phalanx CIWS (20mm)",
@@ -3884,7 +4665,21 @@
         "cruise_missile"
       ],
       "weapon_class": "gun",
-      "can_intercept_missiles": true
+      "can_intercept_missiles": true,
+      "pk_function": {
+        "pk_base": 0.72,
+        "range_model": {
+          "type": "effective_range"
+        },
+        "target_factors": {
+          "air": 0.8,
+          "cruise_missile": 0.88,
+          "air_missile": 0.55
+        },
+        "speed_factor": {
+          "pk_per_mach_penalty": 0.08
+        }
+      }
     },
     "ak630": {
       "label": "AK-630 CIWS (30mm)",
@@ -3899,7 +4694,21 @@
         "cruise_missile"
       ],
       "weapon_class": "gun",
-      "can_intercept_missiles": true
+      "can_intercept_missiles": true,
+      "pk_function": {
+        "pk_base": 0.7,
+        "range_model": {
+          "type": "effective_range"
+        },
+        "target_factors": {
+          "air": 0.78,
+          "cruise_missile": 0.85,
+          "air_missile": 0.5
+        },
+        "speed_factor": {
+          "pk_per_mach_penalty": 0.09
+        }
+      }
     },
     "tp45": {
       "label": "Tp 45 Torpedo",
@@ -3913,7 +4722,17 @@
         "naval",
         "submarine"
       ],
-      "weapon_class": "torpedo"
+      "weapon_class": "torpedo",
+      "pk_function": {
+        "pk_base": 0.8,
+        "range_model": {
+          "type": "fixed"
+        },
+        "target_factors": {
+          "subsurface": 1.0,
+          "sea_surface": 0.75
+        }
+      }
     },
     "t53": {
       "label": "Torpedo 53-65K",
@@ -3927,7 +4746,17 @@
         "naval",
         "submarine"
       ],
-      "weapon_class": "torpedo"
+      "weapon_class": "torpedo",
+      "pk_function": {
+        "pk_base": 0.75,
+        "range_model": {
+          "type": "fixed"
+        },
+        "target_factors": {
+          "subsurface": 1.0,
+          "sea_surface": 0.75
+        }
+      }
     },
     "mk48": {
       "label": "MK-48 ADCAP",
@@ -3941,7 +4770,17 @@
         "naval",
         "submarine"
       ],
-      "weapon_class": "torpedo"
+      "weapon_class": "torpedo",
+      "pk_function": {
+        "pk_base": 0.85,
+        "range_model": {
+          "type": "fixed"
+        },
+        "target_factors": {
+          "subsurface": 1.0,
+          "sea_surface": 0.8
+        }
+      }
     }
   }
 }

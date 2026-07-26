@@ -55,6 +55,7 @@ export interface Unit {
   altitude_m: number;
   rcs: number;
   emcon: boolean;
+  domain: string;   // "air" | "ground" | "sea_surface" | "subsurface"
 }
 
 export interface Objective {

@@ -86,109 +86,103 @@ _MAG_TO_CLASS: Dict[str, str] = {"aa": "air", "ag": "ground", "as": "naval"}
 # Fallback weapon_class for units that use generic ammo keys instead of named magazines
 _GENERIC_WEAPON_CLASS: Dict[str, str] = {"aa": "bvr_missile", "ag": "bomb_gp", "as": "cruise_ship"}
 
-# Damage multiplier table: (weapon_class, target_sub_class) → scale factor.
-# Default = 1.0 for any pair not listed.
-# AEW/MPA have no countermeasures — air-to-air missiles achieve very high PK.
-# Stealth fighters degrade SAM/radar-guided PK significantly.
-# Cruise missiles excel vs fixed emplacements; are nearly useless vs maneuvering armor.
-# Torpedoes are devastating against small ships.
-EFFECTIVENESS: Dict[Tuple[str, str], float] = {
-    # ── BVR air-to-air missiles ───────────────────────────────────────────────
-    ("bvr_missile", "air_fighter"):   1.0,
-    ("bvr_missile", "air_stealth"):   0.5,   # ECM + low RCS forces longer engagement
-    ("bvr_missile", "air_bomber"):    1.5,   # large, low-manoeuvre target
-    ("bvr_missile", "air_aew"):       3.0,   # huge, slow, no countermeasures
-    ("bvr_missile", "air_mpa"):       2.5,
-    # ── WVR air-to-air missiles ───────────────────────────────────────────────
-    ("wvr_missile", "air_fighter"):   1.0,
-    ("wvr_missile", "air_stealth"):   0.7,   # harder to dodge at close range
-    ("wvr_missile", "air_bomber"):    1.5,
-    ("wvr_missile", "air_aew"):       2.5,
-    ("wvr_missile", "air_mpa"):       2.0,
-    # ── SAMs (surface/ship-launched AA) ──────────────────────────────────────
-    ("sam", "air_fighter"):           1.0,
-    ("sam", "air_stealth"):           0.4,   # stealth dramatically cuts SAM PK
-    ("sam", "air_bomber"):            1.5,
-    ("sam", "air_aew"):               3.0,
-    ("sam", "air_mpa"):               2.5,
-    # ── Anti-ship cruise missiles ─────────────────────────────────────────────
-    ("cruise_ship", "naval_corvette"):  1.4,   # small hull; one hit is mission-kill
-    ("cruise_ship", "naval_frigate"):   1.0,
-    ("cruise_ship", "naval_capital"):   0.6,   # multiple compartments, heavier armour
-    ("cruise_ship", "naval_merchant"):  2.5,   # unarmoured
-    # ── Torpedoes ─────────────────────────────────────────────────────────────
-    ("torpedo", "naval_corvette"):    2.0,
-    ("torpedo", "naval_frigate"):     1.5,
-    ("torpedo", "naval_capital"):     1.0,
-    ("torpedo", "naval_merchant"):    3.0,
-    ("torpedo", "submarine"):         1.0,
-    # ── General-purpose bombs ─────────────────────────────────────────────────
-    ("bomb_gp", "ground_armor"):      0.3,   # bombs rarely defeat tank armour
-    ("bomb_gp", "ground_fixed"):      1.2,
-    ("bomb_gp", "air_aew"):           1.8,   # enormous low-speed target
-    ("bomb_gp", "air_mpa"):           1.5,
-    # ── Precision munitions (SDB, Kh-29T) ────────────────────────────────────
-    ("bomb_prec", "ground_armor"):    1.5,   # designed to defeat top armour
-    ("bomb_prec", "ground_fixed"):    1.5,
-    # ── Land-attack cruise missiles ───────────────────────────────────────────
-    ("cruise_land", "ground_fixed"):  2.0,   # SAM sites, radar arrays, hangars
-    ("cruise_land", "ground_armor"):  0.2,   # cruise missiles can't kill tanks
-    # ── Ballistic / area rockets ──────────────────────────────────────────────
-    ("ballistic", "ground_armor"):    0.8,   # cluster sub-munitions have some AT effect
-    ("ballistic", "ground_fixed"):    2.5,   # devastating vs fixed emplacements
-    # ── SEAD (anti-radiation missiles) ───────────────────────────────────────
-    ("sead", "ground_fixed"):         3.0,   # home on emitting radars — very effective
-    # ── Guns ──────────────────────────────────────────────────────────────────
-    ("gun", "air_fighter"):           0.4,
-    ("gun", "air_stealth"):           0.3,
-    ("gun", "air_bomber"):            0.8,
-    ("gun", "air_aew"):               1.5,
-    ("gun", "air_mpa"):               1.2,
-    ("gun", "ground_armor"):          0.05,  # gun rounds bounce off tank armour
-    ("gun", "ground_fixed"):          0.5,
-    ("gun", "naval_corvette"):        0.8,
-    ("gun", "naval_frigate"):         0.4,
-    ("gun", "naval_capital"):         0.2,
-    # ── In-flight missile intercept ───────────────────────────────────────────
-    # These are PK base rates applied the same way as unit effectiveness.
-    # weapon target_classes control which weapons CAN engage each missile type;
-    # the RCS and speed modifiers in _process_missile_intercepts still apply.
-    ("sam", "cruise_missile"):        0.80,  # SAMs designed for this role
-    ("sam", "ballistic_missile"):     0.30,  # only specialised ABM (PAC-3, SM-6)
-    ("sam", "air_missile"):           0.35,  # small, fast, hard seeker acquisition
-    ("gun", "cruise_missile"):        0.55,  # CIWS effective vs sea-skimmers
-    ("gun", "ballistic_missile"):     0.05,  # essentially impossible
-    ("gun", "air_missile"):           0.20,  # CIWS vs AAM: possible at knife range
-    ("bvr_missile", "cruise_missile"): 0.15, # AMRAAM vs cruise: marginal, tested
-    ("wvr_missile", "cruise_missile"): 0.15, # IR seeker can acquire cruise heat
+# Maps unit domain → ammo key consumed when engaging it
+DOMAIN_TO_AMMO: Dict[str, str] = {
+    "air": "aa", "ground": "ag", "sea_surface": "as", "subsurface": "as",
+}
+# Maps unit domain → weapon target_class string for weapon_range() display lookups
+DOMAIN_TO_TARGET_CLASS: Dict[str, str] = {
+    "air": "air", "ground": "ground", "sea_surface": "naval", "subsurface": "submarine",
 }
 
+# Minimum expected PK for the AI to commit a weapon round to an engagement.
+FIRE_PK_THRESHOLD: float = 0.15
 
-def _target_sub_cls(target: Unit) -> str:
-    """Fine-grained target sub-class for effectiveness lookups."""
-    info = UNIT_TYPE_LIB.get(target.unit_type, {})
-    uc = target.unit_class.value
-    if uc == "air":
-        return f"air_{info.get('air_class', 'fighter')}"
-    if uc == "naval":
-        if info.get("is_submarine"):
-            return "submarine"
-        return f"naval_{info.get('naval_class', 'frigate')}"
-    if uc == "ground":
-        return f"ground_{info.get('ground_class', 'fixed')}"
-    return uc
+# Reference RCS used when computing PK against missile-class targets (cruise_missile etc.)
+# Separate from the unit-vs-unit reference which uses REFERENCE_RCS (calibrated to fighters/ships).
+_MISSILE_RCS_REF: float = 0.05   # m²; typical sea-skimming cruise missile
 
 
-def _damage_effectiveness(selected_weapon: Optional[Tuple[str, dict]], ammo_key: str, target: Unit) -> float:
-    """Damage scale factor for a weapon-vs-target matchup. Defaults to 1.0."""
-    if selected_weapon:
-        wclass = selected_weapon[1].get("weapon_class")
-    else:
-        wclass = _GENERIC_WEAPON_CLASS.get(ammo_key)
-    if not wclass:
+def _range_factor(range_model: dict, weapon_range_km: float, distance_km: float) -> float:
+    """
+    Returns a [0.0, 1.0] multiplier representing how PK degrades with distance.
+    Always 0.0 if distance_km > weapon_range_km.
+    """
+    if distance_km > weapon_range_km:
+        return 0.0
+    rm_type = range_model.get("type", "fixed")
+    if rm_type in ("fixed", "effective_range"):
         return 1.0
-    sub_cls = _target_sub_cls(target)
-    return EFFECTIVENESS.get((wclass, sub_cls), 1.0)
+    if rm_type == "linear_decay":
+        pk_at_max = float(range_model.get("pk_at_max_range", 0.3))
+        nez_km = float(range_model.get("no_escape_zone_km", 0.0))
+        if distance_km <= nez_km:
+            return 1.0
+        denom = weapon_range_km - nez_km
+        if denom <= 0:
+            return 1.0
+        t = (distance_km - nez_km) / denom   # 0 at NEZ, 1 at max range
+        return 1.0 - t * (1.0 - pk_at_max)
+    return 1.0
+
+
+def compute_pk(
+    weapon_data: dict,
+    target_category: str,
+    target_rcs: float,
+    target_speed_kmh: float,
+    distance_km: float,
+) -> float:
+    """
+    Compute expected probability of kill for one weapon-vs-target matchup.
+
+    target_category is either:
+      - a domain string: "air" | "ground" | "sea_surface" | "subsurface"
+      - a missile class:  "cruise_missile" | "air_missile" | "ballistic_missile" | "torpedo"
+
+    Returns a value in [0.0, 1.0].  0.0 means the weapon cannot engage this target.
+    """
+    pk_fn = weapon_data.get("pk_function")
+    if not pk_fn:
+        return 0.0
+
+    base = float(pk_fn.get("pk_base", 0.75))
+
+    # Target-domain factor: 0.0 = weapon cannot engage this category
+    target_factors: dict = pk_fn.get("target_factors", {})
+    tf = float(target_factors.get(target_category, 0.0))
+    if tf == 0.0:
+        return 0.0
+
+    # Range degradation
+    rm = pk_fn.get("range_model", {"type": "fixed"})
+    weapon_range_km = float(weapon_data.get("range_km", 0.0))
+    rf = _range_factor(rm, weapon_range_km, distance_km)
+    if rf == 0.0:
+        return 0.0
+
+    # Speed factor: faster targets are harder to kill (fewer miss-rate adjustments)
+    sf_data = pk_fn.get("speed_factor", {})
+    penalty_per_mach = float(sf_data.get("pk_per_mach_penalty", 0.0))
+    target_mach = target_speed_kmh / 1225.0   # Mach at sea level approx
+    speed_factor = max(0.05, 1.0 - penalty_per_mach * target_mach)
+
+    # RCS factor: lower RCS → harder to hit
+    rcs_data = pk_fn.get("rcs_factor", {})
+    if rcs_data:
+        # Missile-class targets use a missile-appropriate RCS reference,
+        # not the fighter-calibrated reference used for unit-vs-unit detection.
+        _missile_cats = {"cruise_missile", "air_missile", "ballistic_missile", "torpedo"}
+        if target_category in _missile_cats:
+            ref_rcs = _MISSILE_RCS_REF
+        else:
+            ref_rcs = float(rcs_data.get("reference_rcs_m2", 5.0))
+        exponent = float(rcs_data.get("exponent", 0.25))
+        rcs_scale = (max(1e-4, target_rcs) / ref_rcs) ** exponent
+    else:
+        rcs_scale = 1.0
+
+    return min(1.0, base * tf * rf * speed_factor * rcs_scale)
 
 def weapon_range(unit: Unit, target_class: str = "") -> float:
     """
@@ -358,32 +352,32 @@ def count_for_ammo_class(magazines: dict, ammo_class: str) -> int:
 
 
 def _select_weapon(
-    attacker: Unit, target_class: str, dist_km: float
+    attacker: Unit, target: Unit, dist_km: float
 ) -> Optional[Tuple[str, dict]]:
     """
-    Minimum-sufficient weapon selection from named magazines:
-    pick the shortest-range weapon that can still reach the target.
-    This conserves long-range missiles for distant threats.
-
-    Returns (weapon_name, weapon_data) or None if no named weapon available.
-    Falls through to None when the unit only has generic aa/ag/as keys.
+    PK-based weapon selection from named magazines.
+    Picks the weapon with the highest expected compute_pk() for this target.
+    Returns None when no named weapon has PK above FIRE_PK_THRESHOLD, or when
+    the attacker has only generic aa/ag/as ammo keys (caller falls back).
     """
     mags = attacker.magazines or {}
-    available = []
+    best_wname: str = ""
+    best_wdata: dict = {}
+    best_pk: float = FIRE_PK_THRESHOLD   # must beat threshold to fire
+
     for wname, count in mags.items():
         if wname not in WEAPON_LIB or count == 0:
             continue
         w = WEAPON_LIB[wname]
-        if target_class not in w.get("target_classes", []):
-            continue
-        if w.get("category") == "gun" and dist_km > w["range_km"]:
-            continue  # gun out of range
-        if dist_km <= w["range_km"]:
-            available.append((wname, w))
-    if not available:
+        pk = compute_pk(w, target.domain, target.rcs, target.speed, dist_km)
+        if pk > best_pk:
+            best_pk = pk
+            best_wname = wname
+            best_wdata = w
+
+    if not best_wname:
         return None
-    available.sort(key=lambda x: x[1]["range_km"])
-    return available[0]
+    return (best_wname, best_wdata)
 
 
 def missile_detection_range(scanner: Unit, missile_alt_m: float, missile_rcs: float) -> float:
@@ -512,6 +506,7 @@ def build_detection_picture(units: Dict[str, Unit]) -> Dict[str, Set[str]]:
 def resolve_combat(
     units: Dict[str, Unit],
     tick_duration_s: float = 60.0,
+    fire_ctx: Optional["fire_control.FireContext"] = None,
 ) -> Tuple[List[dict], Dict[str, List[str]], List[Missile]]:
     """
     Two-phase combat resolution for one tick.
@@ -525,6 +520,9 @@ def resolve_combat(
     it with in-flight missiles before passing to resolve_missions.
     """
     from .geo import haversine
+    from . import fire_control as _fc
+    if fire_ctx is None:
+        fire_ctx = _fc.FireContext(friendly_units=units)
     active = [u for u in units.values() if not u.destroyed and not u.rearming and not u.awaiting_loadout]
     enemy_side: Dict[str, str] = {"blue": "red", "red": "blue"}
 
@@ -551,7 +549,7 @@ def resolve_combat(
         e_side = enemy_side[attacker.side.value]
         has_data_link = UNIT_TYPE_LIB.get(attacker.unit_type, {}).get("data_link", False)
 
-        candidates: List[Tuple[float, Unit, str]] = []
+        candidates: List[Tuple[float, Unit]] = []
         for other in active:
             if other.side.value != e_side:
                 continue
@@ -570,50 +568,40 @@ def resolve_combat(
             if needs_radar_lock and dist > unit_engagement_range(attacker, other):
                 continue
 
-            # Resolve effective target class for weapon matching:
-            # • Submarines → "submarine" (only ASW weapons reach them)
-            # • Ground armor → "ground_armor" (only CAS/ballistic weapons, not cruise missiles)
-            # • Ground fixed/soft → "ground_fixed" (SAMs, artillery, infantry — cruise missiles OK)
-            other_info = UNIT_TYPE_LIB.get(other.unit_type, {})
-            if other_info.get("is_submarine", False):
-                eff_cls = "submarine"
-            elif other.unit_class.value == "ground":
-                gc = other_info.get("ground_class", "fixed")
-                eff_cls = f"ground_{gc}"
-            else:
-                eff_cls = other.unit_class.value
-
-            if dist <= weapon_range(attacker, eff_cls):
-                candidates.append((dist, other, eff_cls))
+            # Range pre-filter using domain→target_class mapping for weapon_range()
+            wrange_cls = DOMAIN_TO_TARGET_CLASS.get(other.domain, other.unit_class.value)
+            if dist <= weapon_range(attacker, wrange_cls):
+                candidates.append((dist, other))
 
         if not candidates:
             continue
         candidates.sort(key=lambda x: x[0])
         nearest = candidates[0][1]
-
         dist_to_nearest = candidates[0][0]
-        target_cls = candidates[0][2]
 
-        # ── Weapon selection ──────────────────────────────────────────────────
-        # Named-weapon path: use WEAPON_LIB if the unit has any named keys.
+        # ── Weapon selection & PK ─────────────────────────────────────────────
         uses_named = bool(attacker.magazines) and any(
             k in WEAPON_LIB for k in attacker.magazines
         )
         selected_weapon: Optional[Tuple[str, dict]] = None
         ammo_key: str = ""
+        engagement_pk: float = 1.0   # scale applied to attack_per_tick for damage
 
         if uses_named:
-            selected_weapon = _select_weapon(attacker, target_cls, dist_to_nearest)
+            selected_weapon = _fc.select_weapon(attacker, nearest, dist_to_nearest, fire_ctx)
             if selected_weapon is None:
-                continue  # named weapons exist but none can reach this target
+                continue  # no weapon passes the fire threshold for this target
             ammo_key = selected_weapon[0]
+            engagement_pk = compute_pk(
+                selected_weapon[1], nearest.domain, nearest.rcs, nearest.speed, dist_to_nearest
+            )
         else:
-            ammo_key = _MAG_KEY.get(target_cls, "ag")
+            ammo_key = DOMAIN_TO_AMMO.get(nearest.domain, "ag")
             if attacker.magazines and attacker.magazines.get(ammo_key, -1) == 0:
                 continue
 
         damage = float(caps(attacker)["attack_per_tick"]) * (tick_duration_s / 60.0)
-        damage *= _damage_effectiveness(selected_weapon, ammo_key, nearest)
+        damage *= engagement_pk
 
         # Air and naval always use missile entities.
         # Ground units with intercept_capable=true also launch visible SAM missiles
@@ -621,7 +609,7 @@ def resolve_combat(
         uses_missile = attacker.unit_class.value in ("air", "naval") or (
             attacker.unit_class.value == "ground"
             and UNIT_TYPE_LIB.get(attacker.unit_type, {}).get("intercept_capable", False)
-            and target_cls == "air"
+            and nearest.domain == "air"
         )
 
         wname = selected_weapon[0] if selected_weapon else ""

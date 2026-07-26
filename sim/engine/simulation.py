@@ -13,8 +13,9 @@ from .ai import resolve_missions
 from .combat import (
     resolve_combat, build_detection_picture, default_hp, sensor_range,
     weapon_range, valid_targets as unit_vtargets, UNIT_TYPE_LIB, WEAPON_LIB,
-    missile_detection_range, EFFECTIVENESS,
+    missile_detection_range, compute_pk, FIRE_PK_THRESHOLD,
 )
+from .fire_control import FireContext
 from .commander import Commander
 from . import terrain
 
@@ -83,6 +84,16 @@ class SimulationEngine:
                 unit.sensor_bi_cone = bool(lib_entry.get("sensor_bi_cone", False))
                 unit.altitude_m = float(lib_entry.get("altitude_m", 100.0))
                 unit.rcs = float(lib_entry.get("rcs", 5.0))
+            # Derive domain from unit_class + is_submarine flag
+            lib_entry = UNIT_TYPE_LIB.get(unit.unit_type, {})
+            if unit.unit_class.value == "air":
+                unit.domain = "air"
+            elif unit.unit_class.value == "ground":
+                unit.domain = "ground"
+            elif lib_entry.get("is_submarine", False):
+                unit.domain = "subsurface"
+            else:
+                unit.domain = "sea_surface"
             # Loaded missions always start EN_ROUTE so the unit begins executing immediately
             if unit.mission:
                 unit.mission.status = MissionStatus.EN_ROUTE
@@ -146,7 +157,12 @@ class SimulationEngine:
     def tick(self) -> None:
         self._detection_picture = build_detection_picture(self.units)
 
-        events, ground_under_fire, new_missiles = resolve_combat(self.units, self.tick_duration)
+        ctx = FireContext(
+            friendly_units=self.units,
+            objectives=self.objectives,
+            tick=self.tick_count,
+        )
+        events, ground_under_fire, new_missiles = resolve_combat(self.units, self.tick_duration, ctx)
         resource_events = self._burn_resources()
         for e in events + resource_events:
             if e["type"] in ("destroyed", "out_of_ammo", "low_fuel", "rtb_complete"):
@@ -536,13 +552,22 @@ class SimulationEngine:
                     total_ticks=total_ticks,
                 ))
 
-                # ── PK roll using EFFECTIVENESS table ──────────────────────────
-                base_pk = EFFECTIVENESS.get((weapon_class_for_pk, missile.missile_class), 0.0)
+                # ── PK roll using compute_pk ───────────────────────────────────
                 if use_generic:
-                    base_pk = max(base_pk, lib.get("intercept_pk", 0.4))   # unit fallback
-                rcs_mod = min(1.0, (missile.rcs / 0.05) ** 0.25)
-                speed_mod = max(0.3, 1.0 - (missile.speed_kmh - 800) / 5000)
-                final_pk = base_pk * rcs_mod * speed_mod
+                    # Generic intercept path: no weapon_library entry; use unit intercept_pk
+                    # with simple RCS + speed modifiers matching the old formula.
+                    base_pk = lib.get("intercept_pk", 0.4)
+                    rcs_mod = min(1.5, (missile.rcs / 0.05) ** 0.25)
+                    speed_mod = max(0.3, 1.0 - (missile.speed_kmh - 800) / 5000)
+                    final_pk = base_pk * rcs_mod * speed_mod
+                else:
+                    final_pk = compute_pk(
+                        selected_w,
+                        missile.missile_class,      # target category
+                        missile.rcs,
+                        missile.speed_kmh,
+                        dist,
+                    )
                 if random.random() < final_pk:
                     missile.intercepted = True
                     events.append({
