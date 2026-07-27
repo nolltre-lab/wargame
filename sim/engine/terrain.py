@@ -235,6 +235,34 @@ def is_water(lat: float, lon: float) -> bool:
     return not is_land(lat, lon)
 
 
+def snap_to_domain(lat: float, lon: float, need_land: bool, max_search_deg: float = 1.5) -> Tuple[float, float]:
+    """
+    Snap a coordinate to the nearest land or water point.
+
+    Called at scenario load time to fix units placed on the wrong domain
+    (e.g. a ground unit scenario-placed in the sea, or a ship placed on land).
+    Returns the original point when it is already on the correct domain.
+    Searches outward in concentric rings of _GRID_DEG step; returns the first
+    match found, or the original point if nothing found within max_search_deg.
+    """
+    import math as _math
+    if is_land(lat, lon) == need_land:
+        return (lat, lon)
+    step = _GRID_DEG
+    r = step
+    while r <= max_search_deg:
+        n_pts = max(8, int(2 * _math.pi * r / step))
+        for i in range(n_pts):
+            angle = 2 * _math.pi * i / n_pts
+            cos_lat = max(0.01, _math.cos(_math.radians(lat)))
+            tlat = lat + r * _math.cos(angle)
+            tlon = lon + r * _math.sin(angle) / cos_lat
+            if is_land(tlat, tlon) == need_land:
+                return (round(tlat, 6), round(tlon, 6))
+        r += step
+    return (lat, lon)
+
+
 def _route_crosses(lat1, lon1, lat2, lon2, want_land: bool, samples: int) -> bool:
     for i in range(1, samples):
         t = i / samples

@@ -94,6 +94,18 @@ class SimulationEngine:
                 unit.domain = "subsurface"
             else:
                 unit.domain = "sea_surface"
+
+            # Snap to correct terrain domain at load time — a ground unit
+            # spawning in water or a ship spawning on land is a scenario
+            # placement error; move the unit to the nearest valid cell.
+            if unit.domain == "ground":
+                snapped = terrain.snap_to_domain(unit.lat, unit.lon, need_land=True)
+                if snapped != (unit.lat, unit.lon):
+                    unit.lat, unit.lon = snapped
+            elif unit.domain == "sea_surface":
+                snapped = terrain.snap_to_domain(unit.lat, unit.lon, need_land=False)
+                if snapped != (unit.lat, unit.lon):
+                    unit.lat, unit.lon = snapped
             # Loaded missions always start EN_ROUTE so the unit begins executing immediately
             if unit.mission:
                 unit.mission.status = MissionStatus.EN_ROUTE
