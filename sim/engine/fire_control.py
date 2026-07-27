@@ -38,6 +38,12 @@ class FireContext:
     # 0 = conservative (fire only when cost-effective); 1 = aggressive (fire freely).
     # Stub: currently defaults to 0.5 for all sides.
     aggression: float = 0.5
+    # Per-target survival probability given already-inbound friendly missiles.
+    # Key = target unit_id.  Value = ∏(1 − pk_i) for each inbound missile from
+    # the same side.  1.0 means no inbound missiles; 0.09 means two 0.7-PK
+    # missiles are already en route and the target is probably already dead.
+    # Populated from self.missiles in simulation.tick() before resolve_combat().
+    inbound_survival: Dict[str, float] = field(default_factory=dict)
 
 
 # ── Threat assessment ─────────────────────────────────────────────────────────
@@ -94,15 +100,20 @@ def expected_benefit(target: "Unit", pk: float, context: FireContext) -> float:
     """
     Expected utility of one engagement on `target` with hit probability `pk`.
 
-    benefit = threat_value(target) × pk
+    benefit = threat_value(target) × pk × survival_probability
 
-    Future improvements:
-    - weight by how many friendly units are in target's sensor/weapon range
-    - bonus when target has an in-flight weapon already heading at the shooter
-    - scale by objective strategic importance (holding Amari AB = critical)
-    - diminishing returns when multiple weapons are already in flight to same target
+    survival_probability is the chance the target is still alive when this
+    missile arrives, given the friendly missiles already in flight to it.
+    With N inbound missiles at average PK p, survival ≈ (1−p)^N.  This
+    naturally produces:
+      - First shot against an air threat: full benefit (survival=1.0)
+      - Second shot at same target (0.7 PK first): benefit × 0.30
+      - Third shot: benefit × 0.09 — below threshold, so the unit stops firing
+      - Cross-unit: if two ships each have a missile inbound, a third ship sees
+        survival=0.09 and withholds fire — exactly what coordinated fires look like
     """
-    return threat_value(target) * pk
+    survival = context.inbound_survival.get(target.id, 1.0)
+    return threat_value(target) * pk * survival
 
 
 # ── Weapon cost functions ─────────────────────────────────────────────────────

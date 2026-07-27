@@ -588,6 +588,7 @@ def resolve_combat(
     units: Dict[str, Unit],
     tick_duration_s: float = 60.0,
     fire_ctx: Optional["fire_control.FireContext"] = None,
+    inbound_survival: Optional[Dict[str, Dict[str, float]]] = None,
 ) -> Tuple[List[dict], Dict[str, List[str]], List[Missile]]:
     """
     Two-phase combat resolution for one tick.
@@ -595,6 +596,11 @@ def resolve_combat(
     Air and naval units launch Missile entities (entities fly to target over
     subsequent ticks, damage applied on arrival).  Ground units apply damage
     immediately as before.
+
+    inbound_survival: side → {target_id → survival_prob} for missiles already in
+    flight this tick.  Passed into FireContext so expected_benefit() can apply
+    diminishing returns — units won't pile missiles onto a target that's already
+    saturated by friendly fire.
 
     Returns (events, under_fire, new_missiles).
     under_fire is built from ground engagements only — simulation.py augments
@@ -604,6 +610,13 @@ def resolve_combat(
     from . import fire_control as _fc
     if fire_ctx is None:
         fire_ctx = _fc.FireContext(friendly_units=units)
+    if inbound_survival is None:
+        inbound_survival = {}
+    # Frozen pre-tick snapshot: visible to ALL units (radio/visual launch observation).
+    # Data-linked units additionally see within-tick updates from network peers.
+    preexisting_survival: Dict[str, Dict[str, float]] = {
+        side: dict(d) for side, d in inbound_survival.items()
+    }
     active = [u for u in units.values() if not u.destroyed and not u.rearming and not u.awaiting_loadout]
     enemy_side: Dict[str, str] = {"blue": "red", "red": "blue"}
 
@@ -629,6 +642,14 @@ def resolve_combat(
         target_classes = valid_targets(attacker)
         e_side = enemy_side[attacker.side.value]
         has_data_link = UNIT_TYPE_LIB.get(attacker.unit_type, {}).get("data_link", False)
+        # Data-linked units see the live picture (updated as network peers fire this tick).
+        # Non-data-linked units see only the pre-tick snapshot — they can observe that
+        # missiles are already in flight (radio call, visual flash) but don't know what
+        # peers are shooting right now.
+        fire_ctx.inbound_survival = (
+            inbound_survival.get(attacker.side.value, {}) if has_data_link
+            else preexisting_survival.get(attacker.side.value, {})
+        )
 
         candidates: List[Tuple[float, Unit]] = []
         for other in active:
@@ -700,6 +721,14 @@ def resolve_combat(
             new_missiles.append(
                 _make_missile(attacker, nearest, damage, tick_duration_s, wname, wdata)
             )
+            # Data-linked units broadcast their shot to the network instantly.
+            # Non-data-linked units fire independently — peers only learn about it
+            # next tick (when it appears in the pre-tick missile snapshot).
+            if has_data_link:
+                this_side = attacker.side.value
+                pk_launched = float(WEAPON_LIB.get(wname, {}).get("pk", 0.6)) if wname else 0.6
+                side_dict = inbound_survival.setdefault(this_side, {})
+                side_dict[nearest.id] = side_dict.get(nearest.id, 1.0) * (1.0 - pk_launched)
             if attacker.magazines and ammo_key in attacker.magazines:
                 before = attacker.magazines[ammo_key]
                 attacker.magazines[ammo_key] = max(0, before - 1)

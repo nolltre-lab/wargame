@@ -169,12 +169,30 @@ class SimulationEngine:
     def tick(self) -> None:
         self._detection_picture = build_detection_picture(self.units)
 
+        # Pre-tick inbound survival: ∏(1−pk_i) per target for missiles already in flight.
+        # This snapshot is visible to ALL units (they can observe launches by radio or visual).
+        # Data-linked units additionally get within-tick updates inside resolve_combat as
+        # network peers fire — non-data-linked units stay on this frozen snapshot.
+        preexisting: Dict[str, Dict[str, float]] = {}
+        for missile in self.missiles.values():
+            if missile.intercepted or missile.ticks_remaining <= 0:
+                continue
+            firer = self.units.get(missile.firer_id)
+            if firer is None:
+                continue
+            side = firer.side.value
+            pk = float(WEAPON_LIB.get(missile.weapon_variant, {}).get("pk", 0.6))
+            side_dict = preexisting.setdefault(side, {})
+            side_dict[missile.target_id] = side_dict.get(missile.target_id, 1.0) * (1.0 - pk)
+
         ctx = FireContext(
             friendly_units=self.units,
             objectives=self.objectives,
             tick=self.tick_count,
         )
-        events, ground_under_fire, new_missiles = resolve_combat(self.units, self.tick_duration, ctx)
+        events, ground_under_fire, new_missiles = resolve_combat(
+            self.units, self.tick_duration, ctx, preexisting
+        )
         resource_events = self._burn_resources()
         for e in events + resource_events:
             if e["type"] in ("destroyed", "out_of_ammo", "low_fuel", "rtb_complete"):

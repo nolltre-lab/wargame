@@ -23,7 +23,10 @@ function sensorRings(units: Unit[], show: boolean, sel: string | null): MapData 
   const feats: RingFeature[] = [];
   for (const u of units) {
     if (u.destroyed || u.sensor_km <= 0) continue;
+    // No ring when radar is off — the unit isn't emitting, so the ring is meaningless.
+    // Still draw for selected unit so the player can see what coverage would be if activated.
     const isSel = u.id === sel;
+    if (!u.emcon && !isSel) continue;
     if (!show && !isSel) continue;
     // sensor_arc_deg + sensor_bi_cone drive shape:
     //   360°           → full circle
