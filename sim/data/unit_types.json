@@ -1936,6 +1936,7 @@
     "fuel_idle_per_tick": 0.04,
     "rearm_ticks": 180,
     "data_link": true,
+    "stealth_emcon": true,
     "intercept_capable": false,
     "loadout_presets": {
       "standard": {
@@ -1976,6 +1977,7 @@
     "fuel_idle_per_tick": 0.04,
     "rearm_ticks": 200,
     "data_link": true,
+    "stealth_emcon": true,
     "intercept_capable": true,
     "intercept_pk": 0.72,
     "loadout_presets": {

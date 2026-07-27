@@ -430,6 +430,17 @@ def _update_emcon(
         unit.emcon = is_intercepting or not has_net
         return
 
+    # ── Stealth naval units (Visby class) ────────────────────────────────────
+    # Visby carries only ARH/fire-and-forget weapons (CAMM-ER, RBS-15 Mk3/4,
+    # Tp45 torpedo) — none require mid-course radar illumination from the launcher.
+    # With data-link coverage from an FDI or GlobalEye the ship fights passively:
+    # radar off, weapons guided by network picture and onboard seekers only.
+    # The own radar only comes up when the network disappears entirely.
+    if lib.get("stealth_emcon", False) and unit.unit_class == UnitClass.NAVAL:
+        has_net = bool(network_ids.get(side) or gci_ids.get(side))
+        unit.emcon = not has_net
+        return
+
     # ── SAM batteries ─────────────────────────────────────────────────────────
     if lib.get("intercept_capable", False) and unit.unit_class == UnitClass.GROUND:
         w_km = weapon_range(unit, "air")
