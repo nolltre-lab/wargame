@@ -80,3 +80,8 @@ class Unit(BaseModel):
     # Physical domain — set at load time; drives compute_pk target matching.
     # Values: "air" | "ground" | "sea_surface" | "subsurface"
     domain: str = "ground"
+    # Damage state [0.0, 1.0]: 1.0 = undamaged; decreases with accumulated damage.
+    # Drives observable physical effects: speed, sensor range, random radar loss.
+    # Air formations: equals hp/max_hp (fewer aircraft remaining).
+    # Naval/Ground: stays at 1.0 until a class-specific HP threshold, then degrades.
+    damage_state: float = 1.0

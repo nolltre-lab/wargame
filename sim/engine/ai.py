@@ -417,6 +417,12 @@ def _update_emcon(
     side = unit.side.value
     enemy_side = "red" if side == "blue" else "blue"
 
+    # ── Sensors too damaged to operate ───────────────────────────────────────
+    # Below ds=0.2 the antenna array is too destroyed to meaningfully radiate.
+    if unit.damage_state < 0.2:
+        unit.emcon = False
+        return
+
     # ── Stealth aircraft ──────────────────────────────────────────────────────
     if lib.get("stealth_emcon", False) and unit.unit_class == UnitClass.AIR and unit.airborne:
         has_net = bool(network_ids.get(side) or gci_ids.get(side))
@@ -591,17 +597,14 @@ def _set_altitude_phase(unit: Unit, phase: str) -> None:
 def _transit_speed(unit: Unit) -> float:
     """
     Speed to use for non-combat transit (en route, RTB, patrol circuits).
-    Reads cruise_speed_kmh from the type library; falls back to a class-based
-    fraction of max_speed.  Ground units always use max_speed (distances are
-    short and fuel consumption is negligible).
+    Multiplied by damage_state so a damaged ship/battalion physically slows down —
+    an observable signal the enemy radar can track.
     """
     if unit.unit_class == UnitClass.GROUND:
-        return unit.max_speed
+        return unit.max_speed * unit.damage_state
     lib = UNIT_TYPE_LIB.get(unit.unit_type, {})
-    if "cruise_speed_kmh" in lib:
-        return float(lib["cruise_speed_kmh"])
-    frac = _CRUISE_SPEED_FRACTION.get(unit.unit_class.value, 1.0)
-    return unit.max_speed * frac
+    base = float(lib["cruise_speed_kmh"]) if "cruise_speed_kmh" in lib else unit.max_speed * _CRUISE_SPEED_FRACTION.get(unit.unit_class.value, 1.0)
+    return base * unit.damage_state
 
 
 def _is_winchester(unit: Unit) -> bool:

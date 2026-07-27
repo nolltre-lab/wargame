@@ -55,6 +55,7 @@ export interface Unit {
   rcs: number;
   emcon: boolean;
   domain: string;   // "air" | "ground" | "sea_surface" | "subsurface"
+  damage_state: number;  // [0.0, 1.0]: 1.0 = undamaged; drives speed, sensor range, radar loss
 }
 
 export interface Objective {
@@ -105,7 +106,7 @@ export interface SimMissile {
 }
 
 export interface CombatEvent {
-  type: 'engagement' | 'destroyed' | 'captured' | 'out_of_ammo' | 'low_fuel' | 'rtb_complete' | 'bingo_fuel' | 'winchester' | 'commander_assign' | 'missile_intercept';
+  type: 'engagement' | 'destroyed' | 'captured' | 'out_of_ammo' | 'low_fuel' | 'rtb_complete' | 'bingo_fuel' | 'winchester' | 'commander_assign' | 'missile_intercept' | 'sensor_loss';
   attacker_id?: string;
   attacker_name?: string;
   target_id?: string;

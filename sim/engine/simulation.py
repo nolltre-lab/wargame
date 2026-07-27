@@ -597,6 +597,10 @@ class SimulationEngine:
             target = self.units.get(missile.target_id)
             if target and not target.destroyed and missile.damage > 0:
                 target.hp = max(0.0, target.hp - missile.damage)
+                from .combat import _apply_damage_state
+                ds_event = _apply_damage_state(target)
+                if ds_event:
+                    events.append(ds_event)
                 events.append({
                     "type": "engagement",
                     "attacker_id": missile.firer_id,

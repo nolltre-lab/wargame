@@ -54,22 +54,38 @@ _DOMAIN_THREAT: Dict[str, float] = {
 
 def threat_value(target: "Unit") -> float:
     """
-    Intrinsic threat posed by `target` if it is not killed.
+    Intrinsic threat posed by `target` based on observable signals.
 
-    Returns a value in [0.0, 1.0].  Used by expected_benefit().
+    Uses damage_state (speed degradation, observable via radar tracking) and
+    emcon (radar silence, observable via ESM) rather than raw HP, which the
+    opposing side cannot directly know.
 
-    Deliberately ignores HP fraction: a frigate at 10% HP still carries its full
-    missile complement and fires each tick just as lethally as at full health.
-    Factoring HP in caused the AI to hold fire against damaged but still-armed
-    targets, which is the wrong tactic in missile-dominated warfare.
+    Air formations: damage_state == hp_frac (fewer aircraft visible on radar).
+    Naval/Ground:   damage_state drives observed speed; emcon silence suggests
+                    the fire-control radar may be down.
 
-    Future improvements (wire in order):
-    - weapon reach: count friendly units inside target's weapon range → higher = more threatening
-    - target ammo state: near-winchester target is less dangerous (wire after magazine tracking)
+    Future improvements:
+    - weapon reach: count friendly units inside target's weapon range
+    - target ammo state: near-winchester target less dangerous (after mag tracking)
     - strategic weight: multiply by objective proximity / value
-    - attacker self-preservation: large bonus when target can directly shoot the firer
     """
-    return _DOMAIN_THREAT.get(getattr(target, "domain", "ground"), 0.65)
+    domain_base = _DOMAIN_THREAT.get(getattr(target, "domain", "ground"), 0.65)
+    ds = getattr(target, "damage_state", 1.0)
+    uc = getattr(target, "unit_class", None)
+    uc_val = uc.value if uc is not None else "ground"
+
+    if uc_val == "air":
+        # Formation size is radar-countable; damaged = fewer aircraft still airborne.
+        observable = max(0.2, ds)
+    else:
+        # Speed reduction is observable; floor at 0.35 (still moving = still a threat).
+        observable = max(0.35, ds)
+
+    # Silent unit: fire-control radar may be out — reduce assessed threat by 25%.
+    emcon = getattr(target, "emcon", True)
+    emissions_factor = 1.0 if emcon else 0.75
+
+    return domain_base * observable * emissions_factor
 
 
 # ── Benefit function ──────────────────────────────────────────────────────────

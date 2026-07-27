@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import json
 import math
+import random
 import uuid
 from pathlib import Path
 from typing import Dict, List, Optional, Set, Tuple
@@ -78,7 +79,67 @@ def default_hp(unit: Unit) -> float:
 
 
 def sensor_range(unit: Unit) -> float:
-    return caps(unit)["sensor_km"]
+    base = caps(unit)["sensor_km"]
+    # Sensor arrays degrade with damage but never below 50% until destroyed.
+    # Air formations lose proportional sensor coverage as aircraft are downed.
+    sensor_factor = max(0.5, unit.damage_state)
+    return base * sensor_factor
+
+
+# ── Damage state ──────────────────────────────────────────────────────────────
+
+def _apply_damage_state(unit: Unit) -> Optional[dict]:
+    """
+    Recompute unit.damage_state after an HP change and apply observable effects.
+
+    damage_state [0.0, 1.0] drives:
+      • movement speed (via ai._transit_speed)
+      • sensor range (via sensor_range above)
+      • random radar loss events when heavily damaged
+
+    Returns a 'sensor_loss' event dict if the radar just went offline, else None.
+
+    Design intent — observable signals the enemy side can actually track:
+      Air formations:   damage_state = hp_frac  (fewer aircraft = directly radar-observable)
+      Naval/Ground:     damage_state stays 1.0 until a class-specific threshold, then
+                        degrades to a floor; manifests as slower observed movement speed.
+      All units:        sensor loss is random at low damage_state — enemy ESM observes
+                        silence; friendly side sees 'sensor_loss' event in log.
+    """
+    hp_frac = unit.hp / unit.max_hp if unit.max_hp > 0 else 0.0
+    uc = unit.unit_class.value
+
+    if uc == "air":
+        # Surviving aircraft fly at full performance; formation size IS the degradation.
+        new_ds = max(0.05, hp_frac)
+    elif uc == "naval":
+        # Propulsion damage sets in below 50% HP; floor at 0.25 (limping).
+        if hp_frac >= 0.5:
+            new_ds = 1.0
+        else:
+            new_ds = 0.25 + (hp_frac / 0.5) * 0.75
+    else:  # ground
+        # Mobility loss below 40% HP; floor at 0.3.
+        if hp_frac >= 0.4:
+            new_ds = 1.0
+        else:
+            new_ds = 0.3 + (hp_frac / 0.4) * 0.7
+
+    unit.damage_state = new_ds
+
+    # Random radar loss: rises from 0% chance at ds=0.35 to 60% at ds=0.
+    # Only triggers when still emitting — a silent unit can't "lose" its silent state.
+    if unit.emcon and new_ds < 0.35:
+        loss_prob = (0.35 - new_ds) / 0.35 * 0.60
+        if random.random() < loss_prob:
+            unit.emcon = False
+            return {
+                "type": "sensor_loss",
+                "unit_id": unit.id,
+                "unit_name": unit.name,
+                "side": unit.side.value,
+            }
+    return None
 
 
 _MAG_TO_CLASS: Dict[str, str] = {"aa": "air", "ag": "ground", "as": "naval"}
@@ -644,6 +705,9 @@ def resolve_combat(
         if target.destroyed:
             continue
         target.hp = max(0.0, target.hp - damage)
+        ds_event = _apply_damage_state(target)
+        if ds_event:
+            events.append(ds_event)
         events.append({
             "type": "engagement",
             "attacker_id": attacker.id,
