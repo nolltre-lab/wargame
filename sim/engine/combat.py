@@ -345,12 +345,24 @@ def _radar_range(scanner: Unit, target: Unit) -> float:
     harder to detect than a typical frigate (3 000 m²) even though 150 m² is large
     in absolute terms.  Scale > 1 for easy targets (large RCS) is allowed but the
     final result is capped at sensor_km so no sensor detects beyond its rated range.
+
+    Ground clutter penalty: fast-jet intercept radars (MiG-31, F-35, etc.) are nearly
+    blind against individual ground targets — the surface return masks vehicles.
+    Only dedicated SAR/GMTI platforms (is_surveillance=true, e.g. GlobalEye) can
+    detect ground targets at their full rated range.
     """
     base = sensor_range(scanner)
     horizon = radar_horizon_km(_effective_altitude(scanner), _effective_altitude(target))
     ref_rcs = REFERENCE_RCS.get(target.unit_class.value, 5.0)
     rcs_scale = (max(1e-4, target.rcs) / ref_rcs) ** 0.25
     raw = min(base * rcs_scale, horizon) * notch_factor(scanner, target)
+
+    # Air-to-ground clutter: non-GMTI airborne radars lose ~80% range vs ground targets.
+    if scanner.unit_class.value == "air" and target.unit_class.value == "ground":
+        scanner_lib = UNIT_TYPE_LIB.get(scanner.unit_type, {})
+        if not scanner_lib.get("is_surveillance", False):
+            raw *= 0.2
+
     return min(base, raw)
 
 
@@ -373,7 +385,15 @@ def unit_detection_range(scanner: Unit, target: Unit) -> float:
         return asw_km   # pure sonar-based detection, no radar horizon
 
     radar_rng = _radar_range(scanner, target)
-    esm_rng = min(sensor_range(scanner), sensor_range(target) * ESM_FACTOR) if target.emcon else 0.0
+    esm_rng = 0.0
+    if target.emcon:
+        esm_raw = min(sensor_range(scanner), sensor_range(target) * ESM_FACTOR)
+        # ESM (passive intercept of target's own emissions) is also line-of-sight
+        # limited — radar waves travel in straight lines. High-altitude platforms
+        # have a large horizon so this rarely constrains them; surface-to-surface
+        # ESM is capped to the same ~32 km as radar for ships at 15 m mast height.
+        esm_horizon = radar_horizon_km(_effective_altitude(scanner), _effective_altitude(target))
+        esm_rng = min(esm_raw, esm_horizon)
     return max(radar_rng, esm_rng)
 
 
