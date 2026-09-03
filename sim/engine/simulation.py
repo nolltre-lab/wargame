@@ -13,7 +13,7 @@ from .ai import resolve_missions
 from .combat import (
     resolve_combat, build_detection_picture, default_hp, sensor_range,
     weapon_range, valid_targets as unit_vtargets, UNIT_TYPE_LIB, WEAPON_LIB,
-    missile_detection_range, compute_pk, FIRE_PK_THRESHOLD,
+    missile_detection_range, compute_pk, FIRE_PK_THRESHOLD, effective_missile_pk,
 )
 from .fire_control import FireContext
 from .commander import Commander
@@ -178,12 +178,15 @@ class SimulationEngine:
             if missile.intercepted or missile.ticks_remaining <= 0:
                 continue
             firer = self.units.get(missile.firer_id)
-            if firer is None:
+            target = self.units.get(missile.target_id)
+            if firer is None or target is None:
                 continue
             side = firer.side.value
-            pk = float(WEAPON_LIB.get(missile.weapon_variant, {}).get("pk", 0.6))
+            # Use intercept-adjusted PK: a single missile against a defended ship
+            # has lower effective PK so the AI fires more to saturate the defence.
+            eff_pk = effective_missile_pk(missile.weapon_variant, target, self.units)
             side_dict = preexisting.setdefault(side, {})
-            side_dict[missile.target_id] = side_dict.get(missile.target_id, 1.0) * (1.0 - pk)
+            side_dict[missile.target_id] = side_dict.get(missile.target_id, 1.0) * (1.0 - eff_pk)
 
         ctx = FireContext(
             friendly_units=self.units,
@@ -702,6 +705,13 @@ class SimulationEngine:
             hdg = bearing(unit.lat, unit.lon, wp_lat, wp_lon)
             unit.heading = hdg
             unit.lat, unit.lon = destination(unit.lat, unit.lon, hdg, dist_this_tick)
+
+        # Terrain guard: if the unit has somehow moved onto the wrong domain
+        # (e.g. coastline rounding error), snap it back silently.
+        if unit.domain == "ground" and not terrain.is_land(unit.lat, unit.lon):
+            unit.lat, unit.lon = terrain.snap_to_domain(unit.lat, unit.lon, need_land=True)
+        elif unit.domain == "sea_surface" and terrain.is_land(unit.lat, unit.lon):
+            unit.lat, unit.lon = terrain.snap_to_domain(unit.lat, unit.lon, need_land=False)
 
     def assign_mission(
         self,

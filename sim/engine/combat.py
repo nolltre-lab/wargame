@@ -406,6 +406,40 @@ def unit_engagement_range(scanner: Unit, target: Unit) -> float:
     return _radar_range(scanner, target)
 
 
+def effective_missile_pk(weapon_variant: str, target: Unit, units: Dict[str, Unit]) -> float:
+    """
+    Expected kill probability of one missile accounting for point-defense.
+
+    raw_pk × (1 − max_intercept_pk) where max_intercept_pk is the best
+    intercept probability available to defend the target (self-defence or
+    the nearest escort with air-defence capability in weapon range).
+
+    Used by inbound_survival to decide how many missiles are needed to
+    saturate a defended target — without this, units always stop after the
+    first shot because even one 0.6-PK missile drives survival to 0.4.
+    """
+    raw_pk = float(WEAPON_LIB.get(weapon_variant, {}).get("pk", 0.6))
+
+    # Target self-defence
+    target_lib = UNIT_TYPE_LIB.get(target.unit_type, {})
+    max_ipk = float(target_lib.get("intercept_pk", 0.0)) if target_lib.get("intercept_capable", False) else 0.0
+
+    # Nearby escort air-defence (same side, within their rated weapon range).
+    # Use weapon_km from the type library (not loaded magazines) because a unit
+    # might be mid-rearm with empty magazines but still has its fire-control radar.
+    for u in units.values():
+        if u.id == target.id or u.destroyed or u.side != target.side:
+            continue
+        u_lib = UNIT_TYPE_LIB.get(u.unit_type, {})
+        if not u_lib.get("intercept_capable", False):
+            continue
+        aa_km = float(u_lib.get("weapon_km", 0))
+        if aa_km > 0 and haversine(u.lat, u.lon, target.lat, target.lon) <= aa_km:
+            max_ipk = max(max_ipk, float(u_lib.get("intercept_pk", 0.0)))
+
+    return raw_pk * (1.0 - max_ipk)
+
+
 def valid_targets(unit: Unit) -> List[str]:
     """Unit classes this unit can engage. Library entry overrides class default."""
     c = caps(unit)
@@ -726,9 +760,9 @@ def resolve_combat(
             # next tick (when it appears in the pre-tick missile snapshot).
             if has_data_link:
                 this_side = attacker.side.value
-                pk_launched = float(WEAPON_LIB.get(wname, {}).get("pk", 0.6)) if wname else 0.6
+                eff_pk = effective_missile_pk(wname, nearest, units) if wname else 0.6
                 side_dict = inbound_survival.setdefault(this_side, {})
-                side_dict[nearest.id] = side_dict.get(nearest.id, 1.0) * (1.0 - pk_launched)
+                side_dict[nearest.id] = side_dict.get(nearest.id, 1.0) * (1.0 - eff_pk)
             if attacker.magazines and ammo_key in attacker.magazines:
                 before = attacker.magazines[ammo_key]
                 attacker.magazines[ammo_key] = max(0, before - 1)

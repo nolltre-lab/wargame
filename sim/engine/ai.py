@@ -565,10 +565,17 @@ def _route_to(
     Ground units route around water; naval around land (coastline A*).
     Air units fly direct by default, but route around neutral country airspace
     when neutral_countries is non-empty.
+
+    The destination is snapped to the unit's domain before routing so that a
+    naval unit ordered to a port whose coordinates fall slightly inland always
+    receives a valid water waypoint, and a ground unit ordered to a coastal city
+    doesn't end up wading into the sea.
     """
     if unit.unit_class == UnitClass.GROUND:
+        dest_lat, dest_lon = terrain.snap_to_domain(dest_lat, dest_lon, need_land=True)
         return terrain.find_route(unit.lat, unit.lon, dest_lat, dest_lon, domain="land")
     if unit.unit_class == UnitClass.NAVAL:
+        dest_lat, dest_lon = terrain.snap_to_domain(dest_lat, dest_lon, need_land=False)
         if neutral_countries:
             return terrain.find_route_naval(unit.lat, unit.lon, dest_lat, dest_lon, neutral_countries)
         return terrain.find_route(unit.lat, unit.lon, dest_lat, dest_lon, domain="water")
