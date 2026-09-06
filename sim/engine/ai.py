@@ -1175,8 +1175,13 @@ def resolve_missions(
             rearm_ticks = lib.get("rearm_ticks",
                                   _REARM_TICKS_DEFAULT.get(unit.unit_class.value, 8))
 
-            # Ground units and emplaced SAMs (max_speed == 0) rearm in place
+            # Ground units and emplaced SAMs (max_speed == 0) rearm in place.
+            # Attribute the resupply to the nearest friendly base's stores (a
+            # supply convoy reaching the front) even though the unit itself
+            # doesn't travel there.
             if unit.unit_class == UnitClass.GROUND or unit.max_speed == 0:
+                supply_base = _nearest_friendly_base(unit, objectives)
+                unit.rearm_base_id = supply_base.id if supply_base is not None else None
                 m.status = MissionStatus.ON_STATION
                 unit.speed = 0.0
                 unit.waypoints = []
@@ -1190,17 +1195,21 @@ def resolve_missions(
             # Priority 3 → static home_base coords if set (e.g. non-objective strips).
             # Captured airfields drop off automatically when controlling_side flips.
             dest_base = _nearest_friendly_base(unit, objectives)
+            rtb_base_id: Optional[str] = None
             if dest_base is not None:
                 unit.refuel_only = False
                 rtb_lat, rtb_lon = dest_base.lat, dest_base.lon
+                rtb_base_id = dest_base.id
             else:
                 emerg = _nearest_emergency_base(unit, objectives)
                 if emerg is not None:
                     unit.refuel_only = True   # neutral: refuel only, no magazine reload
                     rtb_lat, rtb_lon = emerg.lat, emerg.lon
+                    rtb_base_id = emerg.id
                 elif unit.home_base_lat is not None and unit.home_base_lon is not None:
                     unit.refuel_only = False  # assume home base is friendly
                     rtb_lat, rtb_lon = unit.home_base_lat, unit.home_base_lon
+                    # No objective id for a static home_base — treated as unlimited.
                 else:
                     # Nowhere to go — hold position
                     unit.mission = None
@@ -1218,6 +1227,7 @@ def resolve_missions(
                     unit.airborne = False  # landed
                 unit.awaiting_loadout = True
                 unit.loadout_selection_ticks_left = LOADOUT_SELECTION_TICKS
+                unit.rearm_base_id = rtb_base_id
                 # rearm_ticks applied in _burn_resources when the window closes
             else:
                 unit.waypoints = _route_to(unit, rtb_lat, rtb_lon, neutral_countries)

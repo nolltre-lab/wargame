@@ -209,6 +209,20 @@ function ensureObjPopupStyle() {
   document.head.appendChild(s);
 }
 
+function storesRowsHTML(obj: Objective): string {
+  if (!obj.stores) return '';
+  const rows = Object.entries(obj.stores).map(([key, val]) => {
+    const cap = obj.stores_max?.[key] ?? val;
+    const out = val <= 0.0001;
+    const color = out ? '#cc5555' : '#6688aa';
+    const shown = val >= 10 ? Math.round(val) : Math.round(val * 10) / 10;
+    return `<div style="color:${color};display:flex;justify-content:space-between;">` +
+      `<span>${key.toUpperCase()}</span><span>${shown}/${Math.round(cap)}</span></div>`;
+  }).join('');
+  return `<div style="margin-top:4px;padding-top:4px;border-top:1px solid #1e3a5a;font-size:10px;">` +
+    `<div style="color:#4a6a8a;letter-spacing:1px;margin-bottom:2px;">STORES</div>${rows}</div>`;
+}
+
 function objPopupHTML(obj: Objective): string {
   const icon = OBJ_ICON[obj.type] ?? '◇';
   const sideCol = obj.controlling_side ? (SIDE_COLOR[obj.controlling_side] ?? '#5a7a9a') : '#5a7a9a';
@@ -218,6 +232,7 @@ function objPopupHTML(obj: Objective): string {
     `<div style="color:#6688aa;">${icon}  ${obj.type.toUpperCase()}</div>` +
     `<div style="color:${sideCol};">${sideLabel}</div>` +
     (obj.country ? `<div style="color:#4a6a8a;font-size:10px;letter-spacing:1px;">${obj.country.toUpperCase()}</div>` : '') +
+    storesRowsHTML(obj) +
     `</div>`;
 }
 

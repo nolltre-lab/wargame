@@ -54,6 +54,14 @@ function formatEvent(e: CombatEvent): { text: string; color: string } {
       color,
     };
   }
+  if (e.type === 'partial_rearm') {
+    const side = e.side ?? 'unknown';
+    const color = side in SIDE_COLOR ? SIDE_COLOR[side as 'blue' | 'red'] : '#aaa';
+    return {
+      text: `▣ ${e.unit_name} [${side.toUpperCase()}] PARTIAL REARM — supply short (T+${e.tick ?? '?'})`,
+      color,
+    };
+  }
   if (e.type === 'bingo_fuel') {
     const side = e.side ?? 'unknown';
     const color = side in SIDE_COLOR ? SIDE_COLOR[side as 'blue' | 'red'] : '#aaa';

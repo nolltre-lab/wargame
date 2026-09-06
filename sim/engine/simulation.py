@@ -40,12 +40,18 @@ class SimulationEngine:
         }
         # Countries not in any coalition — air units must route around their airspace
         self.neutral_countries: set = set()
+        # Replenishment ceiling per objective (snapshot of its initial `stores`
+        # at load time). Internal — not part of the persisted Objective model.
+        self._stores_max: Dict[str, Dict[str, float]] = {}
 
     def load_scenario(self, path: str) -> None:
         data = json.loads(Path(path).read_text())
         self.sim_time = datetime.fromisoformat(data["start_time"].replace("Z", "+00:00"))
         self.tick_duration = float(data.get("tick_duration_seconds", 60.0))
         self.objectives = {o["id"]: Objective(**o) for o in data.get("objectives", [])}
+        self._stores_max = {
+            oid: dict(o.stores) for oid, o in self.objectives.items() if o.stores
+        }
 
         units: Dict[str, Unit] = {}
         for u in data["units"]:
@@ -198,7 +204,7 @@ class SimulationEngine:
         )
         resource_events = self._burn_resources()
         for e in events + resource_events:
-            if e["type"] in ("destroyed", "out_of_ammo", "low_fuel", "rtb_complete"):
+            if e["type"] in ("destroyed", "out_of_ammo", "low_fuel", "rtb_complete", "partial_rearm"):
                 e["tick"] = self.tick_count
         self._recent_events = events + resource_events
 
@@ -249,6 +255,8 @@ class SimulationEngine:
         capture_events = self._resolve_objective_control()
         self._recent_events.extend(capture_events)
 
+        self._resupply_bases()
+
         for unit in self.units.values():
             if not unit.destroyed and unit.waypoints and unit.speed > 0:
                 self._advance_unit(unit)
@@ -290,7 +298,7 @@ class SimulationEngine:
                 unit.rearm_ticks_left = max(0, unit.rearm_ticks_left - 1)
                 if unit.rearm_ticks_left == 0:
                     unit.rearming = False
-                    events.append(self._complete_rearm(unit))
+                    events.extend(self._complete_rearm(unit))
                 continue  # no fuel burn while being serviced
 
             lib = UNIT_TYPE_LIB.get(unit.unit_type, {})
@@ -325,9 +333,31 @@ class SimulationEngine:
                 })
         return events
 
-    def _complete_rearm(self, unit: Unit) -> dict:
+    # Abstract full-tank size per unit class, in the same "fuel units" that
+    # Objective.stores["fuel"] is denominated in. Not real tonnage — just a
+    # consistent scale so naval units (big tanks, infrequent refuel) draw down
+    # a depot's fuel store faster per stop than a fighter does.
+    _FUEL_CAPACITY_UNITS = {"air": 6.0, "naval": 25.0, "ground": 3.0}
+
+    def _complete_rearm(self, unit: Unit) -> List[dict]:
         from .unit import UnitClass
-        unit.fuel_pct = 100.0
+
+        base = self.objectives.get(unit.rearm_base_id) if unit.rearm_base_id else None
+        stores = base.stores if (base is not None and base.stores is not None) else None
+        partial = False
+
+        if stores is not None and "fuel" in stores:
+            capacity = self._FUEL_CAPACITY_UNITS.get(unit.unit_class.value, 6.0)
+            needed = max(0.0, (100.0 - unit.fuel_pct) / 100.0 * capacity)
+            granted = min(needed, stores["fuel"])
+            stores["fuel"] = max(0.0, stores["fuel"] - granted)
+            if capacity > 0:
+                unit.fuel_pct = min(100.0, unit.fuel_pct + (granted / capacity) * 100.0)
+            if granted < needed - 1e-6:
+                partial = True
+        else:
+            unit.fuel_pct = 100.0  # unlimited — existing behavior
+
         if not unit.refuel_only:
             lib = UNIT_TYPE_LIB.get(unit.unit_type, {})
             presets = lib.get("loadout_presets", {})
@@ -344,10 +374,25 @@ class SimulationEngine:
             preset = presets.get(unit.loadout, {})
             mags = preset.get("magazines", {})
             if mags:
-                unit.magazines = dict(mags)
+                if stores is not None:
+                    issued: Dict[str, int] = {}
+                    for wname, want in mags.items():
+                        avail = stores.get(wname)
+                        if avail is None:
+                            issued[wname] = want  # untracked at this base — unlimited for this weapon
+                            continue
+                        got = min(want, int(avail))
+                        stores[wname] = max(0.0, avail - got)
+                        issued[wname] = got
+                        if got < want:
+                            partial = True
+                    unit.magazines = issued
+                else:
+                    unit.magazines = dict(mags)  # unlimited — existing behavior
         else:
             unit.pending_loadout = None  # clear even on refuel-only stops
         unit.refuel_only = False  # clear flag regardless
+        unit.rearm_base_id = None
 
         # Restore previous mission so the unit resumes without player action.
         # Ground units never change their mission during rearm, so leave it as-is.
@@ -362,13 +407,40 @@ class SimulationEngine:
         unit.previous_mission = None
         unit.waypoints = []
         unit.speed = 0.0
-        return {
+
+        events = [{
             "type": "rtb_complete",
             "unit_id": unit.id,
             "unit_name": unit.name,
             "side": unit.side.value,
             "tick": None,
-        }
+        }]
+        if partial:
+            events.append({
+                "type": "partial_rearm",
+                "unit_id": unit.id,
+                "unit_name": unit.name,
+                "side": unit.side.value,
+                "tick": None,
+            })
+        return events
+
+    def _resupply_bases(self) -> None:
+        """Trickle-replenish each objective's stores toward its load-time ceiling."""
+        hours = self.tick_duration / 3600.0
+        for obj in self.objectives.values():
+            if not obj.stores:
+                continue
+            cap_map = self._stores_max.get(obj.id, {})
+            rates = obj.resupply_rate or {}
+            for key, current in list(obj.stores.items()):
+                cap = cap_map.get(key, current)
+                if current >= cap:
+                    continue
+                rate = rates.get(key)
+                if rate is None:
+                    rate = cap / 48.0 if cap > 0 else 0.0  # default: full refill over ~48 sim-hours
+                obj.stores[key] = min(cap, current + rate * hours)
 
     def _resolve_objective_control(self) -> List[dict]:
         """Flip objective controlling_side when a side holds it uncontested."""
@@ -406,6 +478,10 @@ class SimulationEngine:
 
             if new_side != obj.controlling_side:
                 obj.controlling_side = new_side
+                if obj.stores:
+                    # Partial transfer: half the stock is destroyed/looted in the
+                    # fighting, the rest now serves whichever side controls the base.
+                    obj.stores = {k: v * 0.5 for k, v in obj.stores.items()}
                 events.append({
                     "type": "captured",
                     "objective_id": obj.id,
@@ -729,6 +805,7 @@ class SimulationEngine:
         unit.waypoints = []
         unit.speed = 0.0
         unit.rearming = False  # cancel any in-progress rearm if re-tasked
+        unit.rearm_base_id = None
         new_mission = Mission(
             type=MissionType(mission_type),
             objective_id=objective_id,
@@ -762,6 +839,11 @@ class SimulationEngine:
         unit.speed = 0.0
         return True
 
+    def _objective_state(self, o: Objective) -> Dict[str, Any]:
+        d = o.model_dump()
+        d["stores_max"] = self._stores_max.get(o.id)
+        return d
+
     def get_state(self) -> Dict[str, Any]:
         unit_states = []
         for u in self.units.values():
@@ -793,7 +875,7 @@ class SimulationEngine:
             "tick": self.tick_count,
             "running": self.running,
             "units": unit_states,
-            "objectives": [o.model_dump() for o in self.objectives.values()],
+            "objectives": [self._objective_state(o) for o in self.objectives.values()],
             "events": self._recent_events,
             "blue_detected": list(self._detection_picture["blue"]),
             "red_detected": list(self._detection_picture["red"]),

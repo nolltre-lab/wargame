@@ -74,6 +74,7 @@ class Unit(BaseModel):
     weapon_km_override: Optional[float] = None  # set by loadout preset (e.g. ATACMS)
     pending_loadout: Optional[str] = None       # loadout to apply on next rearm; set by player or commander
     refuel_only: bool = False                    # True when landed at neutral base: refuel but skip magazine reload
+    rearm_base_id: Optional[str] = None          # objective currently supplying this unit's rearm (None = unlimited)
     altitude_m: float = 100.0    # typical operating altitude (m); stamped from library
     rcs: float = 5.0             # radar cross-section (m²); stamped from library
     emcon: bool = True           # True = actively emitting (radar on); False = silent/passive

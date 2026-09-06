@@ -75,7 +75,10 @@
       "lon": 24.2075,
       "type": "airfield",
       "controlling_side": "blue",
-      "country": "estonia"
+      "country": "estonia",
+      "stores": {
+        "fuel": 40, "aim120c7": 24, "aim9x": 12, "meteor": 16, "iris_t_air": 12
+      }
     },
     {
       "id": "tallinn_port",
@@ -111,7 +114,11 @@
       "lon": 24.047,
       "type": "base",
       "controlling_side": "blue",
-      "country": "estonia"
+      "country": "estonia",
+      "stores": {
+        "fuel": 60, "sm2": 24, "essm": 16, "harpoon_blk2": 0,
+        "pac3_mse": 8, "gmlrs": 12, "atacms": 0, "ag": 60
+      }
     },
     {
       "id": "pskov_ab",
@@ -120,7 +127,11 @@
       "lon": 28.3956,
       "type": "airfield",
       "controlling_side": "red",
-      "country": "russia"
+      "country": "russia",
+      "stores": {
+        "fuel": 30, "r77": 6, "r74m2": 10, "kh29t": 8
+      },
+      "resupply_rate": { "r77": 0.05 }
     },
     {
       "id": "kingisepp",

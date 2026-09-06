@@ -45,6 +45,7 @@ export interface Unit {
   awaiting_loadout: boolean;
   loadout_selection_ticks_left: number;
   pending_loadout: string | null;
+  rearm_base_id: string | null;   // objective currently supplying this unit's rearm (null = unlimited)
   loadout_presets: string[];
   weapons: WeaponInfo[];   // per-weapon breakdown for ring selector (sorted by range desc)
   data_link: boolean;
@@ -66,6 +67,10 @@ export interface Objective {
   type: ObjectiveType;
   controlling_side: Side | null;
   country: string | null;
+  // Base inventory (Phase 2 supply chain). null/undefined = unlimited stores.
+  stores?: Record<string, number> | null;
+  resupply_rate?: Record<string, number> | null;
+  stores_max?: Record<string, number> | null;  // replenishment ceiling, server-computed
 }
 
 export type Coalitions = { blue: string[]; red: string[] };
@@ -106,7 +111,7 @@ export interface SimMissile {
 }
 
 export interface CombatEvent {
-  type: 'engagement' | 'destroyed' | 'captured' | 'out_of_ammo' | 'low_fuel' | 'rtb_complete' | 'bingo_fuel' | 'winchester' | 'commander_assign' | 'missile_intercept' | 'sensor_loss';
+  type: 'engagement' | 'destroyed' | 'captured' | 'out_of_ammo' | 'low_fuel' | 'rtb_complete' | 'partial_rearm' | 'bingo_fuel' | 'winchester' | 'commander_assign' | 'missile_intercept' | 'sensor_loss';
   attacker_id?: string;
   attacker_name?: string;
   target_id?: string;

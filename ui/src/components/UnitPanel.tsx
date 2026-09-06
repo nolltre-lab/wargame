@@ -1,6 +1,6 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { useSimStore } from '../store/simStore';
-import type { MissionType, WsOutMessage } from '../types';
+import type { MissionType, UnitTypeInfo, WsOutMessage } from '../types';
 import { WeaponChips } from './WeaponChips';
 
 const SIDE_COLOR = { blue: '#4488ff', red: '#ff4444' };
@@ -55,6 +55,16 @@ export function UnitPanel({ onSend }: UnitPanelProps) {
   const [missionType, setMissionType] = useState<MissionType>('secure');
   const [objectiveId, setObjectiveId] = useState<string>('');
   const [targetUnitId, setTargetUnitId] = useState<string>('');
+  const [unitTypes, setUnitTypes] = useState<Record<string, UnitTypeInfo>>({});
+
+  // Fetched once — used to look up loadout preset magazine composition so the
+  // loadout picker can flag a preset the current rearm base can't fully stock.
+  useEffect(() => {
+    fetch('http://localhost:8000/unit-types')
+      .then(r => r.json())
+      .then((data: Record<string, UnitTypeInfo>) => setUnitTypes(data))
+      .catch(() => {});
+  }, []);
 
   // Units on same side eligible as escort targets (not self, not destroyed)
   const escortCandidates = unit
@@ -110,6 +120,25 @@ export function UnitPanel({ onSend }: UnitPanelProps) {
   const fuelColor = fuelPct > 50 ? '#22cc66' : fuelPct > 20 ? '#ddaa22' : '#cc3322';
 
   const magEntries = unit ? Object.entries(unit.magazines ?? {}).filter(([, v]) => v !== undefined) : [];
+
+  // Non-blocking hint: does the base currently supplying this unit's rearm have
+  // enough of this preset's munitions in stock? null = fully stocked, unlimited
+  // (no stores tracked at this base), or not currently at a rearm base at all.
+  const presetShortage = (preset: string): string | null => {
+    if (!unit?.rearm_base_id) return null;
+    const base = getObjective(unit.rearm_base_id);
+    if (!base?.stores) return null;
+    const magazines = unitTypes[unit.unit_type]?.loadout_presets?.[preset]?.magazines;
+    if (!magazines) return null;
+    for (const [wname, want] of Object.entries(magazines)) {
+      if (!want) continue;
+      const avail = base.stores[wname];
+      if (avail !== undefined && avail < want) {
+        return `${wname} ${Math.floor(avail)}/${want}`;
+      }
+    }
+    return null;
+  };
 
   return (
     <div style={{
@@ -191,27 +220,35 @@ export function UnitPanel({ onSend }: UnitPanelProps) {
                     {unit.loadout_presets.map(preset => {
                       const isCurrent = preset === unit.loadout;
                       const isPending = preset === unit.pending_loadout && preset !== unit.loadout;
+                      const shortage = presetShortage(preset);
                       return (
-                        <button
-                          key={preset}
-                          onClick={() => setPendingLoadout(preset)}
-                          style={{
-                            padding: '3px 7px',
-                            fontSize: 10,
-                            letterSpacing: 0.5,
-                            cursor: 'pointer',
-                            fontFamily: '"Courier New", monospace',
-                            background: isCurrent ? '#001a30' : isPending ? '#1a1200' : '#060c18',
-                            border: isCurrent
-                              ? '1px solid #4488ff'
-                              : isPending
-                              ? '1px solid #ddaa22'
-                              : '1px solid #1e2e4a',
-                            color: isCurrent ? '#4488ff' : isPending ? '#ddaa22' : '#4a6a8a',
-                          }}
-                        >
-                          {isCurrent ? '● ' : isPending ? '→ ' : ''}{preset}
-                        </button>
+                        <div key={preset} style={{ display: 'flex', flexDirection: 'column' }}>
+                          <button
+                            onClick={() => setPendingLoadout(preset)}
+                            title={shortage ? `Short at current base: ${shortage}` : undefined}
+                            style={{
+                              padding: '3px 7px',
+                              fontSize: 10,
+                              letterSpacing: 0.5,
+                              cursor: 'pointer',
+                              fontFamily: '"Courier New", monospace',
+                              background: isCurrent ? '#001a30' : isPending ? '#1a1200' : '#060c18',
+                              border: isCurrent
+                                ? '1px solid #4488ff'
+                                : isPending
+                                ? '1px solid #ddaa22'
+                                : '1px solid #1e2e4a',
+                              color: isCurrent ? '#4488ff' : isPending ? '#ddaa22' : '#4a6a8a',
+                            }}
+                          >
+                            {isCurrent ? '● ' : isPending ? '→ ' : ''}{preset}
+                          </button>
+                          {shortage && (
+                            <span style={{ color: '#cc7733', fontSize: 9, marginTop: 1 }}>
+                              ⚠ {shortage}
+                            </span>
+                          )}
+                        </div>
                       );
                     })}
                   </div>
