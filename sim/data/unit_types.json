@@ -85,6 +85,7 @@
     "fuel_burn_per_tick": 1.5,
     "fuel_idle_per_tick": 0.2,
     "rearm_ticks": 45,
+    "base_quality_sensitivity": 1.8,
     "data_link": true,
     "intercept_capable": true,
     "intercept_pk": 0.4,
@@ -127,7 +128,7 @@
         }
       }
     },
-    "notes": "AN/APG-81 AESA. MADL+Link-16. RCS ~0.005m². JSM: Mach 0.9, 5m altitude, RCS ~0.01m².",
+    "notes": "AN/APG-81 AESA. MADL+Link-16. RCS ~0.005m². JSM: Mach 0.9, 5m altitude, RCS ~0.01m². Low-observable coating and mission-system diagnostics need a proper hangar facility — high base_quality_sensitivity means it's badly punished turning around away from a full airfield/depot.",
     "air_class": "stealth",
     "nato": {
       "dimension": "A",
@@ -1528,6 +1529,8 @@
     "fuel_burn_per_tick": 1.2,
     "fuel_idle_per_tick": 0.18,
     "rearm_ticks": 15,
+    "base_quality_sensitivity": 0.15,
+    "valid_base_types": ["airfield", "city"],
     "data_link": true,
     "dispersed_basing": true,
     "intercept_capable": true,
@@ -1563,7 +1566,7 @@
         }
       }
     },
-    "notes": "Raven ES-05 AESA. Link-16. RCS ~1m² (shaped intake, RAM coating). Roadside turnaround ~10-15 min — dispersed_basing=true.",
+    "notes": "Raven ES-05 AESA. Link-16. RCS ~1m² (shaped intake, RAM coating). Roadside turnaround ~10-15 min — dispersed_basing=true, and low base_quality_sensitivity means that time barely changes on an improvised strip (valid_base_types includes \"city\"); a conscript crew can turn it around almost anywhere.",
     "air_class": "fighter",
     "nato": {
       "dimension": "A",
@@ -1592,6 +1595,8 @@
     "fuel_burn_per_tick": 1.2,
     "fuel_idle_per_tick": 0.18,
     "rearm_ticks": 20,
+    "base_quality_sensitivity": 0.15,
+    "valid_base_types": ["airfield", "city"],
     "data_link": true,
     "dispersed_basing": true,
     "intercept_capable": true,
@@ -1627,7 +1632,7 @@
         }
       }
     },
-    "notes": "PS-05/A Mk4 radar. Link-16 via pod. RCS ~2m². Sweden (legacy), Czech Republic, Hungary.",
+    "notes": "PS-05/A Mk4 radar. Link-16 via pod. RCS ~2m². Sweden (legacy), Czech Republic, Hungary. Same roadside-turnaround design as the E-model — low base_quality_sensitivity, valid_base_types includes \"city\".",
     "air_class": "fighter",
     "nato": {
       "dimension": "A",

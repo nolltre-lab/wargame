@@ -31,3 +31,11 @@ class Objective(BaseModel):
     # Per-key replenishment rate, units/sim-hour. Omitted key = default trickle
     # (full refill over ~48 sim-hours). Ignored unless `stores` is set.
     resupply_rate: Optional[Dict[str, float]] = None
+
+    # Facility quality for turnaround purposes. None = use the type default
+    # (SimulationEngine._OBJECTIVE_TYPE_QUALITY) — lets a scenario author hand-tune
+    # one specific base (e.g. a battle-damaged airfield, or a premier depot)
+    # without redefining the whole type. 1.0 = baseline a unit's rearm_ticks is
+    # calibrated against; >1.0 = better-equipped/faster, <1.0 = more austere/slower.
+    # See SimulationEngine._complete_rearm's turnaround-time calc.
+    base_quality: Optional[float] = None

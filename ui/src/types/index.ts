@@ -71,6 +71,11 @@ export interface Objective {
   stores?: Record<string, number> | null;
   resupply_rate?: Record<string, number> | null;
   stores_max?: Record<string, number> | null;  // replenishment ceiling, server-computed
+  // Turnaround facility quality (1.0 = standard airfield baseline). base_quality is the
+  // scenario-author override (null = use the type default); base_quality_effective is
+  // the resolved value actually applied to rearm time (server-computed either way).
+  base_quality?: number | null;
+  base_quality_effective?: number;
 }
 
 export type Coalitions = { blue: string[]; red: string[] };

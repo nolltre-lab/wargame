@@ -232,6 +232,9 @@ function objPopupHTML(obj: Objective): string {
     `<div style="color:#6688aa;">${icon}  ${obj.type.toUpperCase()}</div>` +
     `<div style="color:${sideCol};">${sideLabel}</div>` +
     (obj.country ? `<div style="color:#4a6a8a;font-size:10px;letter-spacing:1px;">${obj.country.toUpperCase()}</div>` : '') +
+    (obj.base_quality_effective !== undefined
+      ? `<div style="color:#6688aa;font-size:10px;">⚙ QUALITY ${obj.base_quality_effective.toFixed(2)}×</div>`
+      : '') +
     storesRowsHTML(obj) +
     `</div>`;
 }

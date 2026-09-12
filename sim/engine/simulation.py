@@ -1,5 +1,5 @@
 from datetime import datetime, timedelta
-from typing import Dict, Any, List
+from typing import Dict, Any, List, Optional
 import json
 import math
 import random
@@ -172,6 +172,31 @@ class SimulationEngine:
     _FUEL_IDLE   = {"air": 0.2, "ground": 0.02, "naval": 0.05}
     _REARM_TICKS = {"air": 30, "ground": 30, "naval": 180}  # sim-minutes
 
+    # Default turnaround-quality factor per objective type when the objective
+    # doesn't set its own `base_quality`. 1.0 = the baseline every unit's
+    # rearm_ticks in unit_types.json is calibrated against (a standard airfield).
+    # >1.0 = better-equipped/faster; <1.0 = more austere/slower.
+    _OBJECTIVE_TYPE_QUALITY: Dict[str, float] = {
+        "base": 1.3,      # full depot — dedicated ordnance/fuel handling, best-equipped
+        "port": 1.1,      # naval yard — good but naval turnaround is slower in absolute terms anyway
+        "airfield": 1.0,  # standard military airfield — the calibration baseline
+        "city": 0.5,      # improvised (civilian strip / roadside dispersal) — no proper facility
+        "bridge": 0.4,    # ad-hoc — barely a base at all
+        "maritime": 1.0,  # not used for basing; neutral fallback
+    }
+    # Turnaround-time bounds regardless of how extreme a quality/sensitivity
+    # combination gets — keeps a bad scenario config from producing a
+    # near-instant or effectively-infinite rearm.
+    _QUALITY_MULT_MIN = 0.4
+    _QUALITY_MULT_MAX = 3.0
+
+    def _base_quality(self, obj: Optional[Objective]) -> float:
+        if obj is None:
+            return 1.0  # no base attributed (unlimited/legacy path) — baseline
+        if obj.base_quality is not None:
+            return obj.base_quality
+        return self._OBJECTIVE_TYPE_QUALITY.get(obj.type.value, 1.0)
+
     def tick(self) -> None:
         self._detection_picture = build_detection_picture(self.units)
 
@@ -289,8 +314,20 @@ class SimulationEngine:
                     unit.awaiting_loadout = False
                     lib = UNIT_TYPE_LIB.get(unit.unit_type, {})
                     base_rearm = lib.get("rearm_ticks", self._REARM_TICKS.get(unit.unit_class.value, 30))
+                    # Base-type turnaround modifier: how much this unit's rearm time
+                    # is stretched/compressed by the quality of the base it's using.
+                    # sensitivity=1.0 (default) tracks quality 1:1 off the airfield
+                    # baseline; a low-sensitivity type (e.g. dispersed-basing Gripen)
+                    # barely notices a rough site, a high-sensitivity type (e.g. a
+                    # stealth jet needing hangar-level avionics/coating care) is
+                    # punished hard away from a proper facility.
+                    base_obj = self.objectives.get(unit.rearm_base_id) if unit.rearm_base_id else None
+                    quality = self._base_quality(base_obj)
+                    sensitivity = lib.get("base_quality_sensitivity", 1.0)
+                    quality_mult = 1.0 + (1.0 - quality) * sensitivity
+                    quality_mult = max(self._QUALITY_MULT_MIN, min(self._QUALITY_MULT_MAX, quality_mult))
                     # rearm_ticks is in sim-minutes; scale to current tick resolution
-                    unit.rearm_ticks_left = max(1, round(base_rearm * 60.0 / self.tick_duration))
+                    unit.rearm_ticks_left = max(1, round(base_rearm * quality_mult * 60.0 / self.tick_duration))
                     unit.rearming = True
                 continue  # no fuel burn during selection window
 
@@ -842,6 +879,7 @@ class SimulationEngine:
     def _objective_state(self, o: Objective) -> Dict[str, Any]:
         d = o.model_dump()
         d["stores_max"] = self._stores_max.get(o.id)
+        d["base_quality_effective"] = self._base_quality(o)
         return d
 
     def get_state(self) -> Dict[str, Any]:
