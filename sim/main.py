@@ -205,24 +205,38 @@ async def get_theater(theater_id: str) -> dict:
 @app.get("/territories")
 async def get_territories() -> dict:
     """
-    Return 12nm sea-zone polygons (offshore only, land excluded) as a GeoJSON
-    FeatureCollection.  Landlocked countries produce no feature.  The frontend
-    colours each strip by coalition based on its own objective/coalition state.
-    Routing code uses the full land+sea territory internally; this endpoint is
-    display-only.
+    Return 12nm territorial-sea and 200nm EEZ polygons (offshore only, land
+    excluded) as a single GeoJSON FeatureCollection, tagged by
+    properties.zone ("territorial" | "eez") alongside properties.name.
+    Landlocked countries produce no "eez" feature. The frontend colours each
+    zone by coalition based on its own objective/coalition state, and styles
+    the two zones differently (territorial = narrower/more opaque band, eez =
+    wider/lighter wash). Routing code uses the full land+sea territory (air)
+    or the EEZ (naval) internally; this endpoint is display-only.
     """
     from shapely.geometry import mapping as shapely_mapping
     from engine import terrain as t
 
     t._load_countries()
     features = []
+    # EEZ features first so they render underneath the narrower, more opaque
+    # 12nm territorial band drawn on top of them (both share one fill/line
+    # layer pair on the frontend; render order follows feature order here).
+    for i, poly in enumerate(t._c_eez_polys):
+        if poly.is_empty:
+            continue
+        features.append({
+            "type": "Feature",
+            "geometry": shapely_mapping(poly),
+            "properties": {"name": t._c_eez_names[i], "zone": "eez"},
+        })
     for i, poly in enumerate(t._c_sea_polys):
         if poly.is_empty:
             continue
         features.append({
             "type": "Feature",
             "geometry": shapely_mapping(poly),
-            "properties": {"name": t._c_names[i]},
+            "properties": {"name": t._c_names[i], "zone": "territorial"},
         })
     return {"type": "FeatureCollection", "features": features}
 

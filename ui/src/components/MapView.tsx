@@ -345,19 +345,23 @@ export function MapView({ rings }: MapViewProps) {
         map.addSource(id, { type: 'geojson', data: md(emptyFC()) });
       const lay = (spec: maplibregl.LayerSpecification) => map.addLayer(spec);
 
-      // Territory boundaries (12nm sea/airspace)
+      // Territory boundaries — 12nm territorial sea/airspace (air routing) drawn
+      // as a narrow, more opaque inner band; 200nm EEZ (naval routing) as a
+      // wider, lighter wash underneath it. Same source, styled by properties.zone.
       src('territory');
       lay({ id: 'territory-fill', type: 'fill', source: 'territory',
         paint: {
           'fill-color': ['match', ['get', 'side'],
             'blue', '#4488ff', 'red', '#ff4444', '#aaaaaa'],
-          'fill-opacity': 0.07,
+          'fill-opacity': ['match', ['get', 'zone'], 'eez', 0.03, 0.07],
         } });
       lay({ id: 'territory-line', type: 'line', source: 'territory',
         paint: {
           'line-color': ['match', ['get', 'side'],
             'blue', '#4488ff', 'red', '#ff4444', '#888888'],
-          'line-width': 1.2, 'line-opacity': 0.55, 'line-dasharray': [5, 4],
+          'line-width': ['match', ['get', 'zone'], 'eez', 0.8, 1.2],
+          'line-opacity': ['match', ['get', 'zone'], 'eez', 0.3, 0.55],
+          'line-dasharray': [5, 4],
         } });
 
       // Sensor rings

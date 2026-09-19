@@ -20,7 +20,8 @@ import os
 from functools import lru_cache
 from typing import FrozenSet, List, Optional, Set, Tuple
 
-from shapely.geometry import Point, shape
+from shapely import voronoi_polygons
+from shapely.geometry import Point, shape, LineString, MultiPoint
 from shapely.prepared import prep
 from shapely.strtree import STRtree
 
@@ -45,6 +46,16 @@ _c_sea_polys: list = []   # sea-zone-only polygons (for /territories display API
 _c_tree: STRtree | None = None
 _c_loaded = False
 
+# ── EEZ (200nm) polygons — naval routing respects this, wider than the 12nm
+# territorial-sea/airspace zone above that air routing uses. Built alongside
+# the 12nm data in _load_countries() (same Natural Earth source, same theater
+# clip) since both need the same per-country land polygons as input.
+_c_eez_polys: list = []
+_c_eez_preps: list = []
+_c_eez_names: list = []   # not assumed to be index-aligned with _c_names — a
+                           # country can fail to produce an EEZ claim (e.g. landlocked)
+_c_eez_tree: STRtree | None = None
+
 
 def _load_countries() -> None:
     """
@@ -62,6 +73,7 @@ def _load_countries() -> None:
     global polygons are clipped to the theater before buffering.
     """
     global _c_polys, _c_preps, _c_names, _c_sea_polys, _c_tree, _c_loaded
+    global _c_eez_polys, _c_eez_preps, _c_eez_names, _c_eez_tree
     if _c_loaded:
         return
     _c_loaded = True
@@ -173,6 +185,67 @@ def _load_countries() -> None:
     if _c_polys:
         _c_tree = STRtree(_c_polys)
 
+    # ── EEZ (200nm) — Voronoi median-line approximation ───────────────────────
+    # A raw 200nm buffer union (same recipe as the 12nm zone above) would badly
+    # over-claim for small coastal countries: in a sea this narrow, every
+    # country's 200nm buffer overlaps almost the whole Baltic, and "smallest
+    # country first" sequential claiming would hand small countries a wildly
+    # disproportionate share. Instead: seed a Voronoi diagram from sampled
+    # coastline points (tagged by owning country) — this approximates the
+    # real-world median-line convention used to divide overlapping EEZ claims —
+    # then cap each country's cells at 200nm from its own coast and exclude land.
+    _EEZ_BUFFER_DEG = 3.7        # ~200nm, same nm→deg factor as _TERRITORY_BUFFER_DEG (0.22 for 12nm)
+    _EEZ_SAMPLE_STEP_DEG = 0.1   # coastline seed-point spacing (~11km) — keeps point count tractable
+
+    seed_pts: list = []
+    seed_owner: list = []
+    for name in sorted_names:
+        land = raw_theater[name]
+        parts = list(land.geoms) if land.geom_type == "MultiPolygon" else \
+            ([land] if land.geom_type == "Polygon" else [])
+        for part in parts:
+            ring = LineString(part.exterior.coords)
+            if ring.length <= 0:
+                continue
+            n = max(2, int(ring.length / _EEZ_SAMPLE_STEP_DEG))
+            for i in range(n):
+                p = ring.interpolate(i / n, normalized=True)
+                seed_pts.append((p.x, p.y))
+                seed_owner.append(name)
+
+    if len(seed_pts) >= 2:
+        cells = voronoi_polygons(MultiPoint(seed_pts), extend_to=theater, ordered=True)
+        cell_list = list(cells.geoms)
+        if len(cell_list) == len(seed_owner):
+            by_country: dict = {}
+            for owner, cell in zip(seed_owner, cell_list):
+                by_country.setdefault(owner, []).append(cell)
+
+            for name in sorted_names:
+                cells_for_name = by_country.get(name)
+                if not cells_for_name:
+                    continue
+                claim = unary_union(cells_for_name)
+                # Simplify before buffering at 200nm — buffering a full-resolution
+                # 10m coastline at this radius is by far the most expensive step
+                # here (offset-curve generation scales with input vertex count),
+                # and sub-km coastline detail is meaningless at a 200nm scale anyway.
+                cap = raw_theater[name].simplify(0.05, preserve_topology=True).buffer(
+                    _EEZ_BUFFER_DEG, quad_segs=4  # fewer arc segments per corner — cheap at this radius, invisible at map scale
+                )
+                eez = claim.intersection(cap).intersection(theater).difference(global_land)
+                eez = _filter_tiny(_polys_only(eez.simplify(0.02, preserve_topology=True)))
+                if eez is not None and not eez.is_empty:
+                    _c_eez_names.append(name)
+                    _c_eez_polys.append(eez)
+                    _c_eez_preps.append(prep(eez))
+            # else: GEOS returned a mismatched cell count for this input (should not
+            # happen with ordered=True and distinct points) — leave EEZ data empty;
+            # is_in_neutral_eez() falls back to the 12nm territorial check.
+
+    if _c_eez_polys:
+        _c_eez_tree = STRtree(_c_eez_polys)
+
 
 def which_country(lat: float, lon: float) -> Optional[str]:
     """Return the lowercase country name for the point, or None."""
@@ -202,6 +275,40 @@ def is_in_neutral_territory(lat: float, lon: float, neutral: FrozenSet[str]) -> 
 
 # Backward-compat alias used in a few places
 is_in_neutral_airspace = is_in_neutral_territory
+
+
+def which_country_eez(lat: float, lon: float) -> Optional[str]:
+    """
+    Return the lowercase country name whose 200nm EEZ contains the point, or
+    None (open/high seas beyond every country's claim, or landlocked).
+    """
+    _load_countries()
+    if _c_eez_tree is None:
+        return None
+    pt = Point(lon, lat)
+    for idx in _c_eez_tree.query(pt):
+        if _c_eez_preps[idx].contains(pt):
+            return _c_eez_names[idx]
+    return None
+
+
+def is_in_neutral_eez(lat: float, lon: float, neutral: FrozenSet[str]) -> bool:
+    """
+    True if the point lies inside a neutral country's 200nm EEZ — the zone
+    naval routing respects (wider than the 12nm territorial-sea/airspace zone
+    air routing uses). Falls back to the 12nm check if EEZ data failed to
+    build for this theater (defensive — should not normally happen).
+    """
+    if not neutral:
+        return False
+    _load_countries()
+    if _c_eez_tree is None:
+        return is_in_neutral_territory(lat, lon, neutral)
+    pt = Point(lon, lat)
+    for idx in _c_eez_tree.query(pt):
+        if _c_eez_names[idx] in neutral and _c_eez_preps[idx].contains(pt):
+            return True
+    return False
 
 
 def _load() -> None:
@@ -399,48 +506,65 @@ def _simplify(pts: List[Tuple[float, float]]) -> List[Tuple[float, float]]:
     return out
 
 
+# Naval EEZ-avoidance uses a coarser grid than the fine coastal water router
+# above (_GRID_DEG=0.04) — a 200nm EEZ (~3.7°) dwarfs the fine router's usual
+# _PAD_DEG=0.6 padding, so detouring around one needs both a wider search box
+# and a coarser cell size to stay tractable (same reasoning as the air router
+# below). Coastal precision is a lesser concern here — this branch only
+# triggers for the long strategic transits that actually need to skirt a
+# neutral EEZ.
+_NAVAL_EEZ_GRID_DEG = 0.15
+_NAVAL_EEZ_PAD_DEG = 4.5
+
+
 def find_route_naval(
     lat1: float, lon1: float,
     lat2: float, lon2: float,
     neutral_countries: Set[str],
 ) -> List[Tuple[float, float]]:
     """
-    Route a naval unit avoiding land AND neutral territorial waters (12nm).
-    Uses the same grid and A* as find_route('water') but adds territory obstacle check.
+    Route a naval unit avoiding land AND neutral EEZs (200nm) — naval respects
+    the wider EEZ zone, unlike air's narrower 12nm airspace (find_route_air).
     Falls back to plain water route if neutral_countries is empty.
     """
     if not neutral_countries:
         return find_route(lat1, lon1, lat2, lon2, domain="water")
 
-    nc: FrozenSet[str] = frozenset(neutral_countries)
+    # Destination country's EEZ is always permitted — the unit has a reason to
+    # be there (mirrors find_route_air's destination-country exemption).
+    dest_country = which_country_eez(lat2, lon2)
+    nc: FrozenSet[str] = frozenset(c for c in neutral_countries if c != dest_country)
 
-    # If direct water route avoids both land and neutral territory, go direct
-    if not route_crosses_land(lat1, lon1, lat2, lon2) and not _path_crosses_neutral(
+    if not nc:
+        return find_route(lat1, lon1, lat2, lon2, domain="water")
+
+    # If direct water route avoids both land and neutral EEZ, go direct
+    if not route_crosses_land(lat1, lon1, lat2, lon2) and not _path_crosses_neutral_eez(
         lat1, lon1, lat2, lon2, nc
     ):
         return [(lat2, lon2)]
 
-    lat_min = min(lat1, lat2) - _PAD_DEG
-    lat_max = max(lat1, lat2) + _PAD_DEG
-    lon_min = min(lon1, lon2) - _PAD_DEG
-    lon_max = max(lon1, lon2) + _PAD_DEG
+    lat_min = min(lat1, lat2) - _NAVAL_EEZ_PAD_DEG
+    lat_max = max(lat1, lat2) + _NAVAL_EEZ_PAD_DEG
+    lon_min = min(lon1, lon2) - _NAVAL_EEZ_PAD_DEG
+    lon_max = max(lon1, lon2) + _NAVAL_EEZ_PAD_DEG
 
-    nx = max(2, int((lon_max - lon_min) / _GRID_DEG))
-    ny = max(2, int((lat_max - lat_min) / _GRID_DEG))
+    nx = max(2, int((lon_max - lon_min) / _NAVAL_EEZ_GRID_DEG))
+    ny = max(2, int((lat_max - lat_min) / _NAVAL_EEZ_GRID_DEG))
 
     def cell_of(lat: float, lon: float) -> Tuple[int, int]:
-        cx = int((lon - lon_min) / _GRID_DEG)
-        cy = int((lat - lat_min) / _GRID_DEG)
+        cx = int((lon - lon_min) / _NAVAL_EEZ_GRID_DEG)
+        cy = int((lat - lat_min) / _NAVAL_EEZ_GRID_DEG)
         return max(0, min(nx - 1, cx)), max(0, min(ny - 1, cy))
 
     def cell_center(c: Tuple[int, int]) -> Tuple[float, float]:
         cx, cy = c
-        return lat_min + (cy + 0.5) * _GRID_DEG, lon_min + (cx + 0.5) * _GRID_DEG
+        return lat_min + (cy + 0.5) * _NAVAL_EEZ_GRID_DEG, lon_min + (cx + 0.5) * _NAVAL_EEZ_GRID_DEG
 
     @lru_cache(maxsize=None)
     def passable(c: Tuple[int, int]) -> bool:
         clat, clon = cell_center(c)
-        return is_water(clat, clon) and not is_in_neutral_territory(clat, clon, nc)
+        return is_water(clat, clon) and not is_in_neutral_eez(clat, clon, nc)
 
     start = cell_of(lat1, lon1)
     goal = cell_of(lat2, lon2)
@@ -510,6 +634,19 @@ def _path_crosses_neutral(lat1: float, lon1: float, lat2: float, lon2: float,
         lat = lat1 + t * (lat2 - lat1)
         lon = lon1 + t * (lon2 - lon1)
         if is_in_neutral_airspace(lat, lon, neutral):
+            return True
+    return False
+
+
+def _path_crosses_neutral_eez(lat1: float, lon1: float, lat2: float, lon2: float,
+                               neutral: FrozenSet[str], samples: int = 20) -> bool:
+    """Same sampling check as _path_crosses_neutral, but against the wider
+    200nm EEZ zone naval routing respects instead of the 12nm airspace zone."""
+    for i in range(1, samples):
+        t = i / samples
+        lat = lat1 + t * (lat2 - lat1)
+        lon = lon1 + t * (lon2 - lon1)
+        if is_in_neutral_eez(lat, lon, neutral):
             return True
     return False
 

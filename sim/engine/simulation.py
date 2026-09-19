@@ -137,11 +137,18 @@ class SimulationEngine:
             if obj.controlling_side is None and obj.country:
                 obj.controlling_side = country_to_side.get(obj.country.lower())
 
-        # Neutral countries = have objectives with a country tag but are in no coalition
-        all_obj_countries = {
-            obj.country.lower() for obj in self.objectives.values() if obj.country
-        }
-        self.neutral_countries = all_obj_countries - set(country_to_side.keys())
+        # Neutral countries = every country the terrain system has territory data
+        # for, minus whichever ones the scenario's `coalitions` map assigns to a
+        # side. Deliberately NOT limited to countries that happen to have a
+        # scenario objective — a scenario author can (and baltic_flashpoint.json
+        # does) declare a country's coalition purely to exempt it from
+        # neutral-territory routing avoidance even though it has no objectives
+        # of its own (e.g. Latvia/Lithuania/Poland/Finland/Sweden are all listed
+        # under "blue" for exactly this reason). Countries left off the map
+        # entirely (Belarus, Germany, Denmark, Norway in the Baltic theater data)
+        # are real neutral territory that air/naval routing steers around.
+        terrain._load_countries()
+        self.neutral_countries = set(terrain._c_names) - set(country_to_side.keys())
 
         # Load side goals and initialise commanders
         goals_data = data.get("goals", {})
