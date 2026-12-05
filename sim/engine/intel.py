@@ -66,6 +66,7 @@ class Track:
     unit_type: Optional[str] = None   # known only at "type"
     class_label: Optional[str] = None  # e.g. "fighter", "corvette", "armour"
     destroyed: bool = False           # observed destroyed
+    nation: Optional[str] = None      # known from "class" upward (markings, emitter fingerprint)
 
 
 def _class_label(unit: Unit) -> str:
@@ -161,6 +162,7 @@ class IntelPicture:
             tr.id_level = level
         if ID_RANK[tr.id_level] >= 1:
             tr.unit_class, tr.class_label = target.unit_class.value, _class_label(target)
+            tr.nation = target.nation
         if tr.id_level == "type":
             tr.unit_type = target.unit_type
         return tr

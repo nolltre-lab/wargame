@@ -104,6 +104,15 @@ function formatEvent(e: CombatEvent): { text: string; color: string } {
         + ((e.clouded?.length ?? 0) > 0 ? `, ${e.clouded!.length} clouded` : '');
     return { text: `🛰 [${side.toUpperCase()}] ${e.constellation}: ${why} (T+${e.tick ?? '?'})`, color: '#6a8aaa' };
   }
+  if (e.type === 'threat_level') {
+    const side = e.side ?? 'unknown';
+    const color = e.level === 'IMMINENT' ? '#ff3333' : e.level === 'HIGH' ? '#ff8833' : '#ddcc44';
+    return {
+      text: `⚠ [${side.toUpperCase()}] THREAT ${e.level}: ${(e.nation ?? '?').toUpperCase()}`
+        + `${e.objective_name ? ` → ${e.objective_name}` : ''}${e.detail ? ` — ${e.detail}` : ''} (T+${e.tick ?? '?'})`,
+      color,
+    };
+  }
   if (e.type === 'indicator') {
     const side = e.side ?? 'unknown';
     const color = side in SIDE_COLOR ? SIDE_COLOR[side as 'blue' | 'red'] : '#aaa';

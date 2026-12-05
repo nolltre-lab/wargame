@@ -22,6 +22,7 @@ from .relations import RelationsModel
 from . import transport
 from .intel import IntelPicture
 from .space import SpaceISR
+from .intent import IntentModel
 from . import terrain
 
 
@@ -37,6 +38,8 @@ class SimulationEngine:
         self.intel = IntelPicture()
         # Satellite constellations feeding the intel picture on a revisit schedule
         self.space = SpaceISR()
+        # Indicators & warnings: each side's read of each enemy nation's intent
+        self.intent = IntentModel()
         self.sim_time: datetime = datetime.utcnow()
         self.tick_duration: float = 60.0
         self.speed_multiplier: float = 1.0
@@ -176,6 +179,7 @@ class SimulationEngine:
         self.units = units
         self.embarked = {}
         self.intel.reset()
+        self.intent.reset()
 
         # Apply coalition assignments: objectives whose controlling_side is still
         # null get a side from the scenario's coalitions map (country → side).
@@ -396,6 +400,13 @@ class SimulationEngine:
         for e in space_events:
             e["tick"] = self.tick_count
         self._recent_events.extend(space_events)
+
+        # Indicators & warnings from each side's own picture (not ground truth)
+        self.intent.ingest_events(space_events, self.tick_count)
+        threat_events = self.intent.update(self)
+        for e in threat_events:
+            e["tick"] = self.tick_count
+        self._recent_events.extend(threat_events)
 
         # Register new missiles; route AS missiles around land (sea-skimming path)
         for m in new_missiles:
@@ -1085,8 +1096,12 @@ class SimulationEngine:
         return merged
 
     def _refresh_commander_goals(self) -> None:
+        # Player/scenario goals plus temporary reactive goals from the side's
+        # threat assessment (hold + ISR over a likely invasion target at HIGH+).
+        # Reactive goals aren't stored or shown as player goals.
         for side, cmd in self.commanders.items():
-            cmd.set_goal_objects(self.goals_for_coalition(side))
+            cmd.set_goal_objects(self.goals_for_coalition(side)
+                                 + self.intent.reactive_goals(side, self.objectives))
 
     def clear_mission(self, unit_id: str) -> bool:
         unit = self.units.get(unit_id)
@@ -1147,6 +1162,7 @@ class SimulationEngine:
             "red_detected": list(self._detection_picture["red"]),
             "map": terrain.current_map,
             "constellations": self.space.to_state(self),
+            "assessments": {side: self.intent.to_state(side) for side in ("blue", "red")},
             "nations": self.nations.to_state(),
             "goals": {
                 side: [g.to_dict() for g in self.goals_for_coalition(side)]

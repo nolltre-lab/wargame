@@ -4,6 +4,7 @@ import { UnitPanel } from './components/UnitPanel';
 import { MissilePanel } from './components/MissilePanel';
 import { EventLog } from './components/EventLog';
 import { GoalsPanel } from './components/GoalsPanel';
+import { AssessmentPanel } from './components/AssessmentPanel';
 import { ScenarioBuilder } from './components/ScenarioBuilder';
 import { useSimSocket } from './hooks/useSimSocket';
 import { useSimStore, type Perspective } from './store/simStore';
@@ -54,6 +55,7 @@ export default function App() {
       <UnitPanel onSend={send} />
       <MissilePanel />
       <EventLog />
+      <AssessmentPanel />
       {showGoals && <GoalsPanel />}
 
       {/* Sim control bar */}

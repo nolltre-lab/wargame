@@ -141,6 +141,9 @@ export interface CombatEvent {
   dark?: string[];
   contacts?: number;
   indicator?: string;
+  level?: string;
+  score?: number;
+  detail?: string;
   // coalition_change fields
   nation?: string;
   from_coalition?: Side | null;
@@ -148,7 +151,7 @@ export interface CombatEvent {
   units_switched?: number;
   type: 'engagement' | 'destroyed' | 'captured' | 'out_of_ammo' | 'low_fuel' | 'rtb_complete' | 'partial_rearm' | 'bingo_fuel' | 'winchester' | 'commander_assign' | 'missile_intercept' | 'sensor_loss' | 'coalition_change'
     | 'lift_assigned' | 'embarked' | 'troops_landed' | 'lost_in_transit' | 'fuel_exhausted'
-    | 'satellite_pass' | 'indicator';
+    | 'satellite_pass' | 'indicator' | 'threat_level';
   attacker_id?: string;
   attacker_name?: string;
   target_id?: string;
@@ -183,6 +186,15 @@ export interface SideGoal {
   air_count: number;
   naval_count: number;
   nation?: string | null;   // owning nation; null/absent = coalition-wide goal
+}
+
+/** One side's read of an enemy nation's intent (engine/intent.py) */
+export interface ThreatAssessment {
+  about: string;
+  score: number;
+  level: 'LOW' | 'ELEVATED' | 'HIGH' | 'IMMINENT';
+  likely_target: string | null;
+  indicators: { kind: string; detail: string; weight: number; tick: number }[];
 }
 
 /** Satellite constellation (engine/space.py) */
@@ -236,6 +248,7 @@ export interface SimState {
   tick_duration_s: number;
   map: string;   // "earth" or a fictional map id (e.g. "tri_islands")
   constellations: Constellation[];
+  assessments: { blue: ThreatAssessment[]; red: ThreatAssessment[] };
   speed_multiplier: number;
 }
 

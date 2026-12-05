@@ -315,6 +315,11 @@ class Commander:
                     if gap <= 0:
                         return
                     candidates = sorted([u for u in available if u.unit_class == uc], key=dist_to_ref)
+                    # Ground goals (hold/capture) need manoeuvre battalions — not
+                    # emplaced air-defence batteries or units that can't move.
+                    if uc == UnitClass.GROUND:
+                        candidates = [u for u in candidates if u.max_speed > 0
+                                      and not UNIT_TYPE_LIB.get(u.unit_type, {}).get("intercept_capable", False)]
                     # Ground units can only take objectives across water if the side has
                     # a transport that could carry them; those sort after units that can walk.
                     if uc == UnitClass.GROUND and goal.objective_id in objectives:

@@ -47,6 +47,7 @@ export const useSimStore = create<SimStore>((set, get) => ({
   tick_duration_s: 60,
   map: 'earth',
   constellations: [],
+  assessments: { blue: [], red: [] },
   speed_multiplier: 1,
   perspective: 'god',
 
@@ -78,6 +79,7 @@ export const useSimStore = create<SimStore>((set, get) => ({
         tick_duration_s: state.tick_duration_s ?? 60,
         map: state.map ?? 'earth',
         constellations: state.constellations ?? [],
+        assessments: state.assessments ?? { blue: [], red: [] },
         speed_multiplier: state.speed_multiplier ?? 1,
         latestEvents: incoming,
         eventLog: newLog,
