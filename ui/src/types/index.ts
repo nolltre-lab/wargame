@@ -134,13 +134,21 @@ export interface SimMissile {
 export interface CombatEvent {
   // troop-lift fields
   method?: string;
+  // satellite_pass / indicator fields
+  constellation?: string;
+  imaged?: string[];
+  clouded?: string[];
+  dark?: string[];
+  contacts?: number;
+  indicator?: string;
   // coalition_change fields
   nation?: string;
   from_coalition?: Side | null;
   to_coalition?: Side | null;
   units_switched?: number;
   type: 'engagement' | 'destroyed' | 'captured' | 'out_of_ammo' | 'low_fuel' | 'rtb_complete' | 'partial_rearm' | 'bingo_fuel' | 'winchester' | 'commander_assign' | 'missile_intercept' | 'sensor_loss' | 'coalition_change'
-    | 'lift_assigned' | 'embarked' | 'troops_landed' | 'lost_in_transit' | 'fuel_exhausted';
+    | 'lift_assigned' | 'embarked' | 'troops_landed' | 'lost_in_transit' | 'fuel_exhausted'
+    | 'satellite_pass' | 'indicator';
   attacker_id?: string;
   attacker_name?: string;
   target_id?: string;
@@ -175,6 +183,18 @@ export interface SideGoal {
   air_count: number;
   naval_count: number;
   nation?: string | null;   // owning nation; null/absent = coalition-wide goal
+}
+
+/** Satellite constellation (engine/space.py) */
+export interface Constellation {
+  id: string;
+  name: string;
+  owner: string;
+  sensor: 'optical' | 'sar' | string;
+  side: Side | null;
+  revisit_h: number;
+  next_pass: string | null;
+  last_pass: { tick: number; imaged: string[]; clouded: string[]; dark: string[]; contacts: number } | null;
 }
 
 /** One side's knowledge of an enemy unit (engine/intel.py) */
@@ -215,6 +235,7 @@ export interface SimState {
   red_detected_missiles: string[];
   tick_duration_s: number;
   map: string;   // "earth" or a fictional map id (e.g. "tri_islands")
+  constellations: Constellation[];
   speed_multiplier: number;
 }
 

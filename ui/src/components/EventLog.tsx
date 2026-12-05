@@ -95,6 +95,25 @@ function formatEvent(e: CombatEvent): { text: string; color: string } {
       color,
     };
   }
+  if (e.type === 'satellite_pass') {
+    const side = e.side ?? 'unknown';
+    const imaged = e.imaged ?? [];
+    const why = imaged.length === 0
+      ? ((e.dark?.length ?? 0) > 0 ? 'no imagery (night)' : (e.clouded?.length ?? 0) > 0 ? 'no imagery (cloud)' : 'no targets')
+      : `${imaged.length} site${imaged.length > 1 ? 's' : ''}, ${e.contacts ?? 0} contact${e.contacts === 1 ? '' : 's'}`
+        + ((e.clouded?.length ?? 0) > 0 ? `, ${e.clouded!.length} clouded` : '');
+    return { text: `🛰 [${side.toUpperCase()}] ${e.constellation}: ${why} (T+${e.tick ?? '?'})`, color: '#6a8aaa' };
+  }
+  if (e.type === 'indicator') {
+    const side = e.side ?? 'unknown';
+    const color = side in SIDE_COLOR ? SIDE_COLOR[side as 'blue' | 'red'] : '#aaa';
+    const what = e.indicator === 'troops_loading' ? 'TROOPS LOADING' : (e.indicator ?? '').toUpperCase();
+    return {
+      text: `⚠ [${side.toUpperCase()}] INDICATOR: ${what} — ${(e.nation ?? '?').toUpperCase()} ${e.unit_name}`
+        + `${e.objective_name ? ` at ${e.objective_name}` : ''} (via ${e.constellation}, T+${e.tick ?? '?'})`,
+      color,
+    };
+  }
   if (e.type === 'fuel_exhausted') {
     const side = e.side ?? 'unknown';
     const color = side in SIDE_COLOR ? SIDE_COLOR[side as 'blue' | 'red'] : '#aaa';

@@ -248,6 +248,18 @@ def main() -> None:
         "coalitions": coalitions,
         "objectives": objectives,
         "units": units,
+        # Space ISR (engine/space.py). Local solar time here is ~UTC-8h, so the
+        # 04:00Z start is evening: early optical passes are dark.
+        "constellations": [
+            {"id": "aur_eo", "name": "AURSAT-EO", "owner": "aurelia", "sensor": "optical",
+             "id_level": "type", "revisit_h": 3, "phase_h": 0.5, "sites_per_pass": 4, "site_radius_km": 25},
+            {"id": "aur_comsar", "name": "Commercial SAR (contracted)", "owner": "aurelia", "sensor": "sar",
+             "id_level": "class", "revisit_h": 6, "phase_h": 2.5, "sites_per_pass": 3, "site_radius_km": 20},
+            {"id": "bor_sar", "name": "BORSAT-SAR", "owner": "borvia", "sensor": "sar",
+             "id_level": "class", "revisit_h": 4, "phase_h": 1.5, "sites_per_pass": 4, "site_radius_km": 25,
+             "maritime_detect_prob": 0.35},
+        ],
+        "weather": {"cloud_cover": 0.3},
         "goals": {
             "aurelia": [
                 {"type": "hold", "objective_id": "aur_capital", "priority": 1, "ground_count": 1, "air_count": 1},

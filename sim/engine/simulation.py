@@ -21,6 +21,7 @@ from .nation import NationRegistry
 from .relations import RelationsModel
 from . import transport
 from .intel import IntelPicture
+from .space import SpaceISR
 from . import terrain
 
 
@@ -34,6 +35,8 @@ class SimulationEngine:
         self.embarked: Dict[str, Unit] = {}
         # Per-side intelligence picture (tracks with age/uncertainty/ID level)
         self.intel = IntelPicture()
+        # Satellite constellations feeding the intel picture on a revisit schedule
+        self.space = SpaceISR()
         self.sim_time: datetime = datetime.utcnow()
         self.tick_duration: float = 60.0
         self.speed_multiplier: float = 1.0
@@ -202,6 +205,9 @@ class SimulationEngine:
             data.get("relations"),
             data.get("reputations"),
         )
+
+        # Space ISR: optional satellite constellations per nation
+        self.space.load(data, self.sim_time)
 
         # Load side goals and initialise commanders
         # Keys of `goals` are coalitions (coalition-wide goals) or nation ids.
@@ -383,6 +389,13 @@ class SimulationEngine:
                 e["tick"] = self.tick_count
         self._recent_events = self._pending_events + events + resource_events
         self._pending_events = []
+
+        # Satellite passes due this tick → intel picture (+ indicator events)
+        space_events = self.space.update(
+            self, self.sim_time - timedelta(seconds=self.tick_duration), self.sim_time)
+        for e in space_events:
+            e["tick"] = self.tick_count
+        self._recent_events.extend(space_events)
 
         # Register new missiles; route AS missiles around land (sea-skimming path)
         for m in new_missiles:
@@ -1130,6 +1143,7 @@ class SimulationEngine:
             "blue_detected": list(self._detection_picture["blue"]),
             "red_detected": list(self._detection_picture["red"]),
             "map": terrain.current_map,
+            "constellations": self.space.to_state(self),
             "nations": self.nations.to_state(),
             "goals": {
                 side: [g.to_dict() for g in self.goals_for_coalition(side)]

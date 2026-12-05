@@ -35,7 +35,7 @@ from .unit import Unit
 TRACK_EXPIRY_H = {"air": 1.0, "subsurface": 3.0, "sea_surface": 12.0, "ground": 12.0}
 MAX_UNCERTAINTY_KM = {"air": 300.0, "subsurface": 60.0, "sea_surface": 200.0, "ground": 100.0}
 ID_RANK = {"contact": 0, "class": 1, "type": 2}
-SOURCE_ERROR_KM = {"radar": 0.5, "esm": 8.0, "sonar": 3.0}
+SOURCE_ERROR_KM = {"radar": 0.5, "esm": 8.0, "sonar": 3.0, "satellite": 0.2}
 # Inside this fraction of the detecting sensor's range the observation is good
 # enough to identify the exact type (radar/ESM); beyond it, only the class.
 TYPE_ID_FRACTION = 0.6
@@ -116,26 +116,32 @@ class IntelPicture:
                     continue
                 if best is None:
                     continue
-                source, level = best
-                tr = book.get(target.id)
-                if tr is None:
-                    tr = Track(target_id=target.id, domain=target.domain, lat=target.lat, lon=target.lon,
-                               heading=target.heading, speed_kmh=target.speed, last_seen_tick=tick,
-                               first_seen_tick=tick, source=source, id_level=level)
-                    book[target.id] = tr
-                tr.lat, tr.lon, tr.heading, tr.speed_kmh = target.lat, target.lon, target.heading, target.speed
-                tr.last_seen_tick, tr.source, tr.domain = tick, source, target.domain
-                if ID_RANK[level] > ID_RANK[tr.id_level]:
-                    tr.id_level = level
-                if ID_RANK[tr.id_level] >= 1:
-                    tr.unit_class, tr.class_label = target.unit_class.value, _class_label(target)
-                if tr.id_level == "type":
-                    tr.unit_type = target.unit_type
+                self.record(side, target, best[0], best[1], tick)
             # Expire old tracks
             ticks_per_h = 3600.0 / max(1.0, tick_duration_s)
             for tid in [k for k, t in book.items()
                         if tick - t.last_seen_tick > TRACK_EXPIRY_H.get(t.domain, 6.0) * ticks_per_h]:
                 del book[tid]
+
+    def record(self, side: str, target: Unit, source: str, level: str, tick: int) -> Track:
+        """Add/refresh a track from one observation (any source: own sensors,
+        satellites, later SIGINT/drones/HUMINT)."""
+        book = self.tracks[side]
+        tr = book.get(target.id)
+        if tr is None:
+            tr = Track(target_id=target.id, domain=target.domain, lat=target.lat, lon=target.lon,
+                       heading=target.heading, speed_kmh=target.speed, last_seen_tick=tick,
+                       first_seen_tick=tick, source=source, id_level=level)
+            book[target.id] = tr
+        tr.lat, tr.lon, tr.heading, tr.speed_kmh = target.lat, target.lon, target.heading, target.speed
+        tr.last_seen_tick, tr.source, tr.domain = tick, source, target.domain
+        if ID_RANK[level] > ID_RANK[tr.id_level]:
+            tr.id_level = level
+        if ID_RANK[tr.id_level] >= 1:
+            tr.unit_class, tr.class_label = target.unit_class.value, _class_label(target)
+        if tr.id_level == "type":
+            tr.unit_type = target.unit_type
+        return tr
 
     def age_minutes(self, tr: Track, tick: int, tick_duration_s: float) -> float:
         return (tick - tr.last_seen_tick) * tick_duration_s / 60.0
