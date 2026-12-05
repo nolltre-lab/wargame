@@ -374,7 +374,7 @@ class SimulationEngine:
         )
         resource_events = self._burn_resources()
         for e in events + resource_events:
-            if e["type"] in ("destroyed", "out_of_ammo", "low_fuel", "rtb_complete", "partial_rearm"):
+            if e["type"] in ("destroyed", "out_of_ammo", "low_fuel", "rtb_complete", "partial_rearm", "fuel_exhausted"):
                 e["tick"] = self.tick_count
         self._recent_events = self._pending_events + events + resource_events
         self._pending_events = []
@@ -514,6 +514,24 @@ class SimulationEngine:
                 burn = lib.get("fuel_idle_per_tick",
                                self._FUEL_IDLE.get(unit.unit_class.value, 0.1)) * tick_scale
             unit.fuel_pct = max(0.0, unit.fuel_pct - burn)
+
+            # Flameout: an aircraft that runs dry in the air is lost (crash /
+            # ejection / ditching). Ships drift dead in the water and ground
+            # units halt instead (_advance_unit stops anything at 0 fuel).
+            if (unit.fuel_pct <= 0.0 and unit.unit_class == UnitClass.AIR
+                    and unit.airborne):
+                unit.destroyed = True
+                unit.hp = 0.0
+                unit.speed = 0.0
+                unit.waypoints = []
+                events.append({
+                    "type": "fuel_exhausted",
+                    "unit_id": unit.id,
+                    "unit_name": unit.name,
+                    "side": unit.side.value,
+                    "tick": None,
+                })
+                continue
 
             if was_above_20 and unit.fuel_pct <= 20.0:
                 events.append({

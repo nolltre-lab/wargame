@@ -140,7 +140,7 @@ export interface CombatEvent {
   to_coalition?: Side | null;
   units_switched?: number;
   type: 'engagement' | 'destroyed' | 'captured' | 'out_of_ammo' | 'low_fuel' | 'rtb_complete' | 'partial_rearm' | 'bingo_fuel' | 'winchester' | 'commander_assign' | 'missile_intercept' | 'sensor_loss' | 'coalition_change'
-    | 'lift_assigned' | 'embarked' | 'troops_landed' | 'lost_in_transit';
+    | 'lift_assigned' | 'embarked' | 'troops_landed' | 'lost_in_transit' | 'fuel_exhausted';
   attacker_id?: string;
   attacker_name?: string;
   target_id?: string;

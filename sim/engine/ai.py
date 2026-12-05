@@ -636,13 +636,18 @@ def _set_altitude_phase(unit: Unit, phase: str) -> None:
 def _transit_speed(unit: Unit) -> float:
     """
     Speed to use for non-combat transit (en route, RTB, patrol circuits).
-    Multiplied by damage_state so a damaged ship/battalion physically slows down —
-    an observable signal the enemy radar can track.
+    Ships and battalions are multiplied by damage_state so a damaged unit
+    physically slows down — an observable signal the enemy radar can track.
+    Air formations are not: their damage_state is the fraction of aircraft
+    remaining, and the surviving aircraft fly at normal speed (slowing them
+    made damaged squadrons crawl home and run out of fuel short of base).
     """
     if unit.unit_class == UnitClass.GROUND:
         return unit.max_speed * unit.damage_state
     lib = UNIT_TYPE_LIB.get(unit.unit_type, {})
     base = float(lib["cruise_speed_kmh"]) if "cruise_speed_kmh" in lib else unit.max_speed * _CRUISE_SPEED_FRACTION.get(unit.unit_class.value, 1.0)
+    if unit.unit_class == UnitClass.AIR:
+        return base
     return base * unit.damage_state
 
 
@@ -905,8 +910,11 @@ def resolve_missions(
                     "tick": None,
                 })
 
-        # Surveillance threat avoidance: AWACS/MPA flee enemy air before doing anything else
-        if _is_surveillance(unit) and unit.airborne and unit.fuel_pct > 0.0:
+        # Surveillance threat avoidance: AWACS/MPA flee enemy air before doing anything else.
+        # Not while RTB (same rule as evasion below): fleeing away from home on
+        # bingo fuel made AWACS bounce between flee and RTB until it flamed out.
+        if (_is_surveillance(unit) and unit.airborne and unit.fuel_pct > 0.0
+                and not (m is not None and m.type == MissionType.RTB)):
             flee_wps = _flee_waypoints(unit, units)
             if flee_wps:
                 unit.waypoints = flee_wps

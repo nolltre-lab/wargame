@@ -95,6 +95,11 @@ function formatEvent(e: CombatEvent): { text: string; color: string } {
       color,
     };
   }
+  if (e.type === 'fuel_exhausted') {
+    const side = e.side ?? 'unknown';
+    const color = side in SIDE_COLOR ? SIDE_COLOR[side as 'blue' | 'red'] : '#aaa';
+    return { text: `✕ ${e.unit_name} [${side.toUpperCase()}] LOST — out of fuel (T+${e.tick ?? '?'})`, color };
+  }
   if (e.type === 'sensor_loss') {
     const side = e.side ?? 'unknown';
     const color = side in SIDE_COLOR ? SIDE_COLOR[side as 'blue' | 'red'] : '#aaa';
