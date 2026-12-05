@@ -281,6 +281,29 @@ async def set_pending_loadout(unit_id: str, req: LoadoutRequest) -> dict:
     return {"unit_id": unit_id, "pending_loadout": req.loadout}
 
 
+# ── Nations endpoints (Shared Foundation) ────────────────────────────────────
+
+@app.get("/nations")
+async def get_nations() -> dict:
+    """Every known nation and its current coalition ("blue" | "red" | null)."""
+    return sim.nations.to_state()
+
+
+class CoalitionRequest(BaseModel):
+    coalition: Optional[str] = None  # "blue" | "red" | null (neutral)
+
+
+@app.post("/nations/{nation_id}/coalition")
+async def set_nation_coalition(nation_id: str, req: CoalitionRequest) -> dict:
+    """Move a nation to another coalition (or neutral). Its units switch side."""
+    try:
+        events = sim.set_nation_coalition(nation_id, req.coalition)
+    except ValueError as e:
+        raise HTTPException(status_code=400, detail=str(e))
+    await broadcast(sim.get_state())
+    return {"nation": nation_id.lower(), "coalition": req.coalition, "events": events}
+
+
 class LoadRequest(BaseModel):
     scenario: str
 

@@ -22,6 +22,8 @@ interface Props {
   weaponLib: Record<string, WeaponLibEntry>;
   objectives: Objective[];
   allUnits: BuilderUnit[];
+  nationOptions: string[];                       // coalition members for this unit's side
+  onNationChange: (nation: string | null) => void;
   onLoadoutChange: (loadout: string) => void;
   onAirborneChange: (val: boolean) => void;
   onMissionChange: (mission: BuilderMission | null) => void;
@@ -48,6 +50,7 @@ function Bar({ value, max, color, label, suffix = '' }: {
 
 export function BuilderUnitPanel({
   unit, typeInfo, weaponLib, objectives, allUnits,
+  nationOptions, onNationChange,
   onLoadoutChange, onAirborneChange, onMissionChange, onDelete, onClose,
 }: Props) {
   const setSelectedWeapon = useSimStore(s => s.setSelectedWeapon);
@@ -119,6 +122,21 @@ export function BuilderUnitPanel({
       {/* Unit name */}
       <div style={{ color: SIDE_COLOR[unit.side], fontWeight: 'bold', marginBottom: 6 }}>
         [{unit.side.toUpperCase()}] {unit.name}
+      </div>
+
+      {/* Nation — empty = inferred at load (territory under the unit, else nearest friendly objective) */}
+      <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginBottom: 8 }}>
+        <span style={{ color: '#4a6a8a', fontSize: 10 }}>NATION</span>
+        <select
+          value={unit.nation ?? ''}
+          onChange={e => onNationChange(e.target.value || null)}
+          style={{ ...selectStyle, flex: 1, width: 'auto' }}
+        >
+          <option value="">— auto —</option>
+          {[...new Set([...nationOptions, ...(unit.nation ? [unit.nation] : [])])].map(n => (
+            <option key={n} value={n}>{n.replace(/_/g, ' ').toUpperCase()}</option>
+          ))}
+        </select>
       </div>
 
       {/* Bars */}

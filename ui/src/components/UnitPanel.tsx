@@ -171,6 +171,11 @@ export function UnitPanel({ onSend }: UnitPanelProps) {
         <>
           <div style={{ color: unit.destroyed ? '#666' : SIDE_COLOR[unit.side], fontWeight: 'bold', marginBottom: 6 }}>
             [{unit.side.toUpperCase()}] {unit.name}
+            {unit.nation && (
+              <span style={{ color: '#4a6a8a', fontWeight: 'normal', marginLeft: 6, fontSize: 10, letterSpacing: 1 }}>
+                {unit.nation.replace(/_/g, ' ').toUpperCase()}
+              </span>
+            )}
             {unit.destroyed && <span style={{ color: '#cc3322', marginLeft: 8 }}>DESTROYED</span>}
           </div>
 

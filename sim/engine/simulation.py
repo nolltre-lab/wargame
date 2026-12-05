@@ -5,7 +5,7 @@ import math
 import random
 from pathlib import Path
 
-from .unit import Unit, Mission, MissionType, MissionStatus, UnitClass
+from .unit import Unit, Mission, MissionType, MissionStatus, UnitClass, Side
 from .missile import Missile
 from .objective import Objective
 from .geo import haversine, bearing, destination
@@ -17,6 +17,7 @@ from .combat import (
 )
 from .fire_control import FireContext
 from .commander import Commander
+from .nation import NationRegistry
 from . import terrain
 
 
@@ -31,6 +32,8 @@ class SimulationEngine:
         self.running: bool = False
         self.tick_count: int = 0
         self._recent_events: List[dict] = []
+        # Events raised between ticks (e.g. coalition changes via REST) — merged into the next tick's events
+        self._pending_events: List[dict] = []
         self._detection_picture: Dict[str, set] = {"blue": set(), "red": set()}
         self._gci_picture: Dict[str, set] = {"blue": set(), "red": set()}
         self._missile_detection: Dict[str, set] = {"blue": set(), "red": set()}
@@ -38,6 +41,9 @@ class SimulationEngine:
             "blue": Commander("blue"),
             "red":  Commander("red"),
         }
+        # Nations and their coalition membership (Shared Foundation). unit.side
+        # is derived from this; change sides only via set_nation_coalition().
+        self.nations = NationRegistry()
         # Countries not in any coalition — air units must route around their airspace
         self.neutral_countries: set = set()
         # Replenishment ceiling per objective (snapshot of its initial `stores`
@@ -53,9 +59,32 @@ class SimulationEngine:
             oid: dict(o.stores) for oid, o in self.objectives.items() if o.stores
         }
 
+        # Nation registry: every country the terrain system knows (neutral by
+        # default) plus objective countries, then the scenario's `coalitions`
+        # map (side -> [country]) assigns membership. Built before units so a
+        # unit can specify only `nation` and get its side from it.
+        terrain._load_countries()
+        coalitions = data.get("coalitions", {})
+        self.nations.build(coalitions, terrain._c_names)
+        for obj in self.objectives.values():
+            if obj.country:
+                self.nations.ensure(obj.country)
+
         units: Dict[str, Unit] = {}
         for u in data["units"]:
+            u = dict(u)
+            if u.get("nation"):
+                u["nation"] = u["nation"].strip().lower()
+            if "side" not in u:
+                side_from_nation = self.nations.coalition_of(u.get("nation"))
+                if side_from_nation is None:
+                    raise ValueError(
+                        f"unit {u.get('id')}: no side given and nation "
+                        f"{u.get('nation')!r} is not in any coalition"
+                    )
+                u["side"] = side_from_nation
             unit = Unit(**u)
+            self._resolve_unit_nation(unit)
             # Set HP from unit type library if not explicitly provided in scenario
             if "hp" not in u or "max_hp" not in u:
                 hp = default_hp(unit)
@@ -128,14 +157,9 @@ class SimulationEngine:
         # Apply coalition assignments: objectives whose controlling_side is still
         # null get a side from the scenario's coalitions map (country → side).
         # Explicit controlling_side values in the JSON are never overridden.
-        coalitions = data.get("coalitions", {})
-        country_to_side: dict = {}
-        for side, countries in coalitions.items():
-            for c in countries:
-                country_to_side[c.lower()] = side
         for obj in self.objectives.values():
             if obj.controlling_side is None and obj.country:
-                obj.controlling_side = country_to_side.get(obj.country.lower())
+                obj.controlling_side = self.nations.coalition_of(obj.country)
 
         # Neutral countries = every country the terrain system has territory data
         # for, minus whichever ones the scenario's `coalitions` map assigns to a
@@ -147,8 +171,7 @@ class SimulationEngine:
         # under "blue" for exactly this reason). Countries left off the map
         # entirely (Belarus, Germany, Denmark, Norway in the Baltic theater data)
         # are real neutral territory that air/naval routing steers around.
-        terrain._load_countries()
-        self.neutral_countries = set(terrain._c_names) - set(country_to_side.keys())
+        self.neutral_countries = self.nations.neutral()
 
         # Load side goals and initialise commanders
         goals_data = data.get("goals", {})
@@ -171,8 +194,94 @@ class SimulationEngine:
 
         self.missiles = {}
         self._recent_events = []
+        self._pending_events = []
         self.tick_count = 0
         self.running = False
+
+    def _resolve_unit_nation(self, unit: Unit) -> None:
+        """Give every unit a nation consistent with its side.
+
+        Explicit nation: registered if new. A nation not yet in any coalition
+        joins the unit's side (e.g. "usa" units placed on blue without listing
+        usa in `coalitions`). A nation in the *other* coalition is a scenario
+        error — warn and keep the explicit side.
+
+        Missing nation (all pre-nation scenarios): the coalition-member
+        country whose territory/EEZ the unit sits in, else the country of the
+        nearest same-side objective, else the side's first listed member.
+        """
+        side = unit.side.value
+        if unit.nation:
+            nat = self.nations.ensure(unit.nation)
+            if nat.coalition is None:
+                nat.coalition = side
+            elif nat.coalition != side:
+                print(f"[nation] warning: unit {unit.id} is {side} but nation "
+                      f"{nat.id} is in coalition {nat.coalition}")
+            return
+
+        for country in (terrain.which_country(unit.lat, unit.lon),
+                        terrain.which_country_eez(unit.lat, unit.lon)):
+            if country and self.nations.coalition_of(country) == side:
+                unit.nation = country
+                return
+
+        best, best_d = None, float("inf")
+        for obj in self.objectives.values():
+            if obj.country and self.nations.coalition_of(obj.country) == side:
+                d = haversine(unit.lat, unit.lon, obj.lat, obj.lon)
+                if d < best_d:
+                    best, best_d = obj.country.lower(), d
+        if best:
+            unit.nation = best
+            return
+
+        members = self.nations.members(side)
+        unit.nation = members[0] if members else None
+
+    def set_nation_coalition(self, nation_id: str, coalition: Optional[str]) -> List[dict]:
+        """Move a nation to another coalition (or neutral). The single entry
+        point for side changes — future diplomacy (Track B, B4) calls this.
+
+        Effects: the nation's living units switch side and drop their current
+        mission/waypoints (the new commander re-tasks them); objectives in the
+        nation's own country still held by its old coalition follow it;
+        neutral-country routing is recomputed. Missiles already in flight keep
+        their firing side. A nation with living units cannot go neutral yet —
+        the clash sim has no third side to put them on.
+        """
+        nat = self.nations.get(nation_id)
+        if nat is None:
+            raise ValueError(f"unknown nation {nation_id!r}")
+        if coalition not in (None, "blue", "red"):
+            raise ValueError(f"invalid coalition {coalition!r}")
+        old = nat.coalition
+        if old == coalition:
+            return []
+        living = [u for u in self.units.values() if u.nation == nat.id and not u.destroyed]
+        if coalition is None and living:
+            raise ValueError(f"{nat.id} has {len(living)} active units; cannot go neutral")
+
+        nat.coalition = coalition
+        for u in living:
+            u.side = Side(coalition)
+            u.mission = None
+            u.previous_mission = None
+            u.waypoints = []
+        for obj in self.objectives.values():
+            if obj.country and obj.country.lower() == nat.id and obj.controlling_side == old:
+                obj.controlling_side = coalition
+        self.neutral_countries = self.nations.neutral()
+        event = {
+            "type": "coalition_change",
+            "nation": nat.id,
+            "from_coalition": old,
+            "to_coalition": coalition,
+            "units_switched": len(living),
+            "tick": self.tick_count,
+        }
+        self._pending_events.append(event)
+        return [event]
 
     # Fuel burn defaults (% per tick) when not specified in unit_types.json
     _FUEL_MOVING = {"air": 1.5, "ground": 0.1, "naval": 0.2}
@@ -238,7 +347,8 @@ class SimulationEngine:
         for e in events + resource_events:
             if e["type"] in ("destroyed", "out_of_ammo", "low_fuel", "rtb_complete", "partial_rearm"):
                 e["tick"] = self.tick_count
-        self._recent_events = events + resource_events
+        self._recent_events = self._pending_events + events + resource_events
+        self._pending_events = []
 
         # Register new missiles; route AS missiles around land (sea-skimming path)
         for m in new_missiles:
@@ -924,6 +1034,7 @@ class SimulationEngine:
             "events": self._recent_events,
             "blue_detected": list(self._detection_picture["blue"]),
             "red_detected": list(self._detection_picture["red"]),
+            "nations": self.nations.to_state(),
             "goals": {
                 side: [g.to_dict() for g in cmd.goals]
                 for side, cmd in self.commanders.items()

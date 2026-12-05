@@ -41,7 +41,8 @@ class Mission(BaseModel):
 class Unit(BaseModel):
     id: str
     name: str
-    side: Side
+    side: Side                    # coalition — derived from `nation` at load (see engine/nation.py)
+    nation: Optional[str] = None  # owning nation id (lowercase, e.g. "sweden"); inferred at load if omitted
     lat: float
     lon: float
     heading: float = 0.0

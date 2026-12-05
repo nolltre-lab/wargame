@@ -13,10 +13,17 @@ export interface Mission {
   status: MissionStatus;
 }
 
+export interface Nation {
+  id: string;
+  name: string;
+  coalition: Side | null;
+}
+
 export interface Unit {
   id: string;
   name: string;
   side: Side;
+  nation: string | null;
   lat: number;
   lon: number;
   heading: number;
@@ -116,7 +123,12 @@ export interface SimMissile {
 }
 
 export interface CombatEvent {
-  type: 'engagement' | 'destroyed' | 'captured' | 'out_of_ammo' | 'low_fuel' | 'rtb_complete' | 'partial_rearm' | 'bingo_fuel' | 'winchester' | 'commander_assign' | 'missile_intercept' | 'sensor_loss';
+  // coalition_change fields
+  nation?: string;
+  from_coalition?: Side | null;
+  to_coalition?: Side | null;
+  units_switched?: number;
+  type: 'engagement' | 'destroyed' | 'captured' | 'out_of_ammo' | 'low_fuel' | 'rtb_complete' | 'partial_rearm' | 'bingo_fuel' | 'winchester' | 'commander_assign' | 'missile_intercept' | 'sensor_loss' | 'coalition_change';
   attacker_id?: string;
   attacker_name?: string;
   target_id?: string;
@@ -162,6 +174,7 @@ export interface SimState {
   blue_detected: string[];
   red_detected: string[];
   goals: { blue: SideGoal[]; red: SideGoal[] };
+  nations: Record<string, Nation>;
   missiles: SimMissile[];
   blue_detected_missiles: string[];
   red_detected_missiles: string[];
@@ -224,6 +237,7 @@ export interface BuilderMission {
 export interface BuilderUnit {
   id: string;
   side: Side;
+  nation?: string | null;
   unit_type: string;
   unit_class: UnitClass;
   lat: number;

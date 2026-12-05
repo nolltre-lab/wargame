@@ -164,6 +164,7 @@
   "units": [
     {
       "id": "blue_f16_1",
+      "nation": "usa",
       "name": "Viper Sqn (F-16C)",
       "side": "blue",
       "unit_class": "air",
@@ -182,6 +183,7 @@
     },
     {
       "id": "blue_jas39e_1",
+      "nation": "sweden",
       "name": "2 Sqn JAS-39E (Gripen E)",
       "side": "blue",
       "unit_class": "air",
@@ -201,6 +203,7 @@
     },
     {
       "id": "blue_asc890_1",
+      "nation": "sweden",
       "name": "ASC 890 Argus (AWACS)",
       "side": "blue",
       "unit_class": "air",
@@ -220,6 +223,7 @@
     },
     {
       "id": "blue_armor_1",
+      "nation": "united_kingdom",
       "name": "1 Armd Bn (Challenger 2)",
       "side": "blue",
       "unit_class": "ground",
@@ -233,6 +237,7 @@
     },
     {
       "id": "blue_himars_1",
+      "nation": "usa",
       "name": "1 HIMARS Bn",
       "side": "blue",
       "unit_class": "ground",
@@ -246,6 +251,7 @@
     },
     {
       "id": "blue_patriot_1",
+      "nation": "usa",
       "name": "1 Patriot Bn (PAC-3)",
       "side": "blue",
       "unit_class": "ground",
@@ -259,6 +265,7 @@
     },
     {
       "id": "blue_frigate_1",
+      "nation": "netherlands",
       "name": "HNLMS De Ruyter (F803)",
       "side": "blue",
       "unit_class": "naval",
@@ -272,6 +279,7 @@
     },
     {
       "id": "blue_inf_1",
+      "nation": "estonia",
       "name": "3 Inf Bn (LT)",
       "side": "blue",
       "unit_class": "ground",
@@ -285,6 +293,7 @@
     },
     {
       "id": "red_su27_1",
+      "nation": "russia",
       "name": "159 IAP (Su-27)",
       "side": "red",
       "unit_class": "air",
@@ -304,6 +313,7 @@
     },
     {
       "id": "red_mig29_1",
+      "nation": "russia",
       "name": "14 IAP (MiG-29S)",
       "side": "red",
       "unit_class": "air",
@@ -321,6 +331,7 @@
     },
     {
       "id": "red_s400_1",
+      "nation": "russia",
       "name": "S-400 Bty (Pskov)",
       "side": "red",
       "unit_class": "ground",
@@ -334,6 +345,7 @@
     },
     {
       "id": "red_armor_1",
+      "nation": "russia",
       "name": "6 Armd Bn (T-80U)",
       "side": "red",
       "unit_class": "ground",
@@ -347,6 +359,7 @@
     },
     {
       "id": "red_iskander_1",
+      "nation": "russia",
       "name": "26 Bde (Iskander-M)",
       "side": "red",
       "unit_class": "ground",
@@ -360,6 +373,7 @@
     },
     {
       "id": "red_cruiser_1",
+      "nation": "russia",
       "name": "Slava CG (Red Fleet)",
       "side": "red",
       "unit_class": "naval",
@@ -373,6 +387,7 @@
     },
     {
       "id": "red_inf_1",
+      "nation": "russia",
       "name": "76 BTG (VDV)",
       "side": "red",
       "unit_class": "ground",

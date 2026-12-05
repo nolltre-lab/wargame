@@ -103,6 +103,16 @@ function formatEvent(e: CombatEvent): { text: string; color: string } {
       color,
     };
   }
+  if (e.type === 'coalition_change') {
+    const to = e.to_coalition ?? null;
+    const color = to ? SIDE_COLOR[to] : '#aaa';
+    const label = (c: string | null | undefined) => (c ? c.toUpperCase() : 'NEUTRAL');
+    return {
+      text: `⇄ ${(e.nation ?? '?').toUpperCase()} ${label(e.from_coalition)} → ${label(to)}`
+        + `${e.units_switched ? ` (${e.units_switched} units)` : ''} (T+${e.tick ?? '?'})`,
+      color,
+    };
+  }
   return { text: JSON.stringify(e), color: '#666' };
 }
 

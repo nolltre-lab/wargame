@@ -123,6 +123,7 @@ export function ScenarioBuilder({ onExit }: Props) {
       const loaded: BuilderUnit[] = (data.units ?? []).map((u: Record<string, unknown>) => ({
         id:            u.id as string,
         side:          u.side as 'blue' | 'red',
+        nation:        (u.nation as string | undefined) ?? null,
         unit_type:     u.unit_type as string,
         unit_class:    u.unit_class as UnitClass,
         lat:           u.lat as number,
@@ -282,6 +283,7 @@ export function ScenarioBuilder({ onExit }: Props) {
         id:            u.id,
         name:          u.name,
         side:          u.side,
+        ...(u.nation ? { nation: u.nation } : {}),
         unit_class:    u.unit_class,
         unit_type:     u.unit_type,
         lat:           u.lat,
@@ -708,6 +710,10 @@ export function ScenarioBuilder({ onExit }: Props) {
                 weaponLib={weaponLib}
                 objectives={objectives}
                 allUnits={placedUnits}
+                nationOptions={Object.entries(coalitions).filter(([, v]) => v === sel.side).map(([k]) => k).sort()}
+                onNationChange={nation => setPlacedUnits(prev => prev.map(u =>
+                  u.id === selectedId ? { ...u, nation } : u
+                ))}
                 onLoadoutChange={loadout => setPlacedUnits(prev => prev.map(u =>
                   u.id === selectedId ? { ...u, loadout } : u
                 ))}
