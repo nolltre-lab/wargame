@@ -1,6 +1,7 @@
 import { useState, useEffect, useCallback, useMemo } from 'react';
 import { BuilderMap } from './BuilderMap';
 import { BuilderGoals, type GoalBook } from './BuilderGoals';
+import { unitCost, fmtMusd } from '../lib/costs';
 import { BuilderUnitPanel } from './BuilderUnitPanel';
 import type { BuilderUnit, BuilderMission, MissionType, UnitTypeInfo, UnitClass, Objective, TheaterInfo } from '../types';
 import { useSimStore } from '../store/simStore';
@@ -50,7 +51,7 @@ interface Props {
 export function ScenarioBuilder({ onExit }: Props) {
   const setSelectedWeapon = useSimStore(s => s.setSelectedWeapon);
   const [unitTypes, setUnitTypes] = useState<Record<string, UnitTypeInfo>>({});
-  const [weaponLib, setWeaponLib] = useState<Record<string, { label: string; range_km: number; target_classes: string[]; category: string }>>({});
+  const [weaponLib, setWeaponLib] = useState<Record<string, { label: string; range_km: number; target_classes: string[]; category: string; cost_musd?: number }>>({});
   const [theaters, setTheaters] = useState<TheaterInfo[]>([]);
   const [scenarios, setScenarios] = useState<string[]>([]);
   const [classFilter, setClassFilter] = useState<UnitClass | 'all'>('all');
@@ -547,8 +548,9 @@ export function ScenarioBuilder({ onExit }: Props) {
                       }}
                     >
                       <span style={{ fontSize: 11 }}>{info.display_name}</span>
-                      <span style={{ fontSize: 10, color: '#4a6a8a' }}>
-                        {CLASS_LABEL[info.unit_class]}
+                      <span style={{ fontSize: 10, color: '#4a6a8a', whiteSpace: 'nowrap', marginLeft: 6 }}
+                        title={info.unit_size ? `${info.unit_size.label} · ${info.cost_note ?? ''}` : undefined}>
+                        {fmtMusd(info.unit_cost_musd ?? 0)} · {CLASS_LABEL[info.unit_class]}
                       </span>
                     </div>
                   );
@@ -561,6 +563,21 @@ export function ScenarioBuilder({ onExit }: Props) {
           <div style={sectionHead('placed')} onClick={() => toggleSection('placed')}>
             <span>PLACED UNITS ({placedUnits.length})</span>{chevron('placed')}
           </div>
+          {/* Force cost per side (rough open-source estimates: platforms + one loadout) */}
+          {placedUnits.length > 0 && (
+            <div style={{ padding: '4px 12px', display: 'flex', gap: 12, fontSize: 10, borderBottom: '1px solid #111e30' }}>
+              {(['blue', 'red'] as const).map(s => {
+                const tot = placedUnits.filter(u => u.side === s)
+                  .reduce((acc, u) => acc + unitCost(unitTypes[u.unit_type], u.loadout, weaponLib).total, 0);
+                return (
+                  <span key={s} style={{ color: SIDE_COLOR[s] }}
+                    title="Rough open-source procurement estimates: platforms + one full loadout">
+                    {s.toUpperCase()} FORCE {fmtMusd(tot)}
+                  </span>
+                );
+              })}
+            </div>
+          )}
           {!collapsed['placed'] && (
             <div style={{ overflowY: 'auto', maxHeight: 200 }}>
               {placedUnits.length === 0 && (

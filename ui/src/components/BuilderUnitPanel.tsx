@@ -1,6 +1,7 @@
 import type { BuilderUnit, BuilderMission, MissionType, UnitTypeInfo, Objective, WeaponInfo } from '../types';
 import { WeaponChips } from './WeaponChips';
 import { useSimStore } from '../store/simStore';
+import { unitCost, fmtMusd } from '../lib/costs';
 
 const SIDE_COLOR = { blue: '#4488ff', red: '#ff4444' };
 
@@ -14,7 +15,7 @@ const MISSION_OPTS: { value: MissionType | ''; label: string }[] = [
   { value: 'escort',      label: 'ESCORT (unit)' },
 ];
 
-type WeaponLibEntry = { label: string; range_km: number; target_classes: string[]; category: string };
+type WeaponLibEntry = { label: string; range_km: number; target_classes: string[]; category: string; cost_musd?: number };
 
 interface Props {
   unit: BuilderUnit;
@@ -140,6 +141,19 @@ export function BuilderUnitPanel({
       </div>
 
       {/* Bars */}
+      {/* Procurement cost estimate: formation (unit_size) + current loadout */}
+      {typeInfo.unit_cost_musd !== undefined && (() => {
+        const c = unitCost(typeInfo, unit.loadout, weaponLib);
+        return (
+          <div style={{ fontSize: 10, color: '#6a8aaa', marginBottom: 8 }}
+            title={typeInfo.cost_note ? `Estimate: ${typeInfo.cost_note}` : 'Estimate'}>
+            {typeInfo.unit_size?.label ?? 'unit'} · {fmtMusd(c.platform)}
+            {c.loadout > 0 && <> + loadout {fmtMusd(c.loadout)}</>}
+            <span style={{ color: '#88bbee' }}> = {fmtMusd(c.total)}</span>
+          </div>
+        );
+      })()}
+
       <Bar value={maxHp} max={maxHp} color="#22cc66" label="INTEGRITY" />
       <Bar value={100} max={100} color="#22cc66" label="FUEL" suffix="%" />
 

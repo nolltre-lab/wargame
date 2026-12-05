@@ -299,6 +299,11 @@ export interface RingToggles {
 export interface UnitTypeInfo {
   display_name: string;
   unit_class: UnitClass;
+  // Procurement cost estimates (million USD) — a unit is a formation of unit_size.count platforms
+  unit_size?: { count: number; label: string };
+  platform_cost_musd?: number;
+  unit_cost_musd?: number;
+  cost_note?: string;
   sensor_km: number;
   weapon_km: number;
   attack_per_tick: number;
