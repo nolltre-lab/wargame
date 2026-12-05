@@ -67,15 +67,33 @@ def _valid_base_types(unit: Unit) -> set:
     return _DEFAULT_BASE_TYPES.get(unit.unit_class.value, {"base"})
 
 
+# A ship can only dock at a coastal base: a "port", or a "base" objective
+# within this distance of navigable water (an inland army base is not a port).
+NAVAL_BASE_MAX_INLAND_KM = 10.0
+_coastal_cache: Dict[tuple, bool] = {}
+
+
+def _usable_base(unit: Unit, o: "Objective") -> bool:
+    if o.type.value not in _valid_base_types(unit):
+        return False
+    if unit.unit_class != UnitClass.NAVAL or o.type.value == "port":
+        return True
+    key = (terrain.current_map, o.id, o.lat, o.lon)
+    if key not in _coastal_cache:
+        w = terrain.snap_to_domain(o.lat, o.lon, need_land=False, max_search_deg=0.2)
+        _coastal_cache[key] = (not terrain.is_land(*w)
+                               and haversine(o.lat, o.lon, *w) <= NAVAL_BASE_MAX_INLAND_KM)
+    return _coastal_cache[key]
+
+
 def _nearest_friendly_base(unit: Unit, objectives: Dict[str, "Objective"]) -> "Optional[Objective]":
     """
     Nearest objective of a type this unit can use that is controlled by the
     unit's own side.  Used for planned RTB / rearm — friendly bases only.
     """
-    valid = _valid_base_types(unit)
     candidates = [
         o for o in objectives.values()
-        if o.controlling_side == unit.side.value and o.type.value in valid
+        if o.controlling_side == unit.side.value and _usable_base(unit, o)
     ]
     if not candidates:
         return None
@@ -89,15 +107,18 @@ def _nearest_emergency_base(unit: Unit, objectives: Dict[str, "Objective"]) -> "
     magazine reload (controlled by unit.refuel_only flag).
     """
     enemy_side = "red" if unit.side.value == "blue" else "blue"
-    valid = _valid_base_types(unit)
     candidates = [
         o for o in objectives.values()
-        if o.controlling_side != enemy_side and o.type.value in valid
+        if o.controlling_side != enemy_side and _usable_base(unit, o)
     ]
     if not candidates:
         return None
     return min(candidates, key=lambda o: haversine(unit.lat, unit.lon, o.lat, o.lon))
 
+
+# RTB keeps its planned route unless its end is this far from the chosen base
+# (the route's end is the base snapped to the unit's domain, a few km off).
+RTB_REPLAN_KM = 15.0
 
 # Below this fuel level, divert to any non-enemy base even if no friendly one exists
 EMERGENCY_FUEL_PCT = 5.0
@@ -1237,7 +1258,11 @@ def resolve_missions(
                 unit.rearm_base_id = rtb_base_id
                 # rearm_ticks applied in _burn_resources when the window closes
             else:
-                unit.waypoints = _route_to(unit, rtb_lat, rtb_lon, neutral_countries)
+                # Re-plan only when there is no route or the destination base
+                # changed (e.g. it was captured) — not every tick.
+                if (not unit.waypoints
+                        or haversine(unit.waypoints[-1][0], unit.waypoints[-1][1], rtb_lat, rtb_lon) > RTB_REPLAN_KM):
+                    unit.waypoints = _route_to(unit, rtb_lat, rtb_lon, neutral_countries)
                 unit.speed = _transit_speed(unit)
                 m.status = MissionStatus.EN_ROUTE
 

@@ -42,7 +42,8 @@
       "lon": -125.7043,
       "type": "airfield",
       "controlling_side": null,
-      "country": "aurelia"
+      "country": "aurelia",
+      "runway": "paved_long"
     },
     {
       "id": "aur_ab_north",
@@ -51,7 +52,8 @@
       "lon": -125.053,
       "type": "airfield",
       "controlling_side": null,
-      "country": "aurelia"
+      "country": "aurelia",
+      "runway": "paved"
     },
     {
       "id": "aur_army",
@@ -87,7 +89,8 @@
       "lon": -119.132,
       "type": "airfield",
       "controlling_side": null,
-      "country": "borvia"
+      "country": "borvia",
+      "runway": "paved_long"
     },
     {
       "id": "bor_ab_south",
@@ -96,7 +99,8 @@
       "lon": -119.84,
       "type": "airfield",
       "controlling_side": null,
-      "country": "borvia"
+      "country": "borvia",
+      "runway": "rough"
     },
     {
       "id": "bor_army",
@@ -132,7 +136,8 @@
       "lon": -122.4388,
       "type": "airfield",
       "controlling_side": null,
-      "country": "calder"
+      "country": "calder",
+      "runway": "paved"
     },
     {
       "id": "strait_south",

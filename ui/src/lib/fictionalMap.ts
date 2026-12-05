@@ -14,6 +14,7 @@ export interface FictionalMapDoc {
   center: [number, number];
   zoom: number;
   features: GeoJSON.Feature[];
+  beaches?: [number, number][][];   // coast where beach/well-deck craft can land
 }
 
 type MapData = Parameters<maplibregl.GeoJSONSource['setData']>[0];
@@ -31,6 +32,21 @@ export function addFictionalLandLayers(map: maplibregl.Map): void {
     id: 'fictional-land-line', type: 'line', source: 'fictional-land',
     paint: { 'line-color': '#7a7458', 'line-width': 1.2 },
   });
+  // Landing beaches — the rest of the coast only takes "anywhere" craft (CB90) or ports
+  map.addSource('fictional-beaches', { type: 'geojson', data: EMPTY });
+  map.addLayer({
+    id: 'fictional-beaches-line', type: 'line', source: 'fictional-beaches',
+    paint: { 'line-color': '#e8c25a', 'line-width': 3.5, 'line-opacity': 0.9 },
+  });
+}
+
+function beachesFC(doc: FictionalMapDoc): MapData {
+  return {
+    type: 'FeatureCollection',
+    features: (doc.beaches ?? []).map(coords => ({
+      type: 'Feature', properties: {}, geometry: { type: 'LineString', coordinates: coords },
+    })),
+  } as unknown as MapData;
 }
 
 /** Keep the land layer in sync with `mapId`; optionally fly to the map when it changes. */
@@ -44,9 +60,11 @@ export function useFictionalLand(
   useEffect(() => {
     if (!map || !mapReady) return;
     const src = map.getSource('fictional-land') as maplibregl.GeoJSONSource | undefined;
+    const beachSrc = map.getSource('fictional-beaches') as maplibregl.GeoJSONSource | undefined;
     if (!src) return;
     if (!mapId || mapId === EARTH) {
       src.setData(EMPTY);
+      beachSrc?.setData(EMPTY);
       return;
     }
     let cancelled = false;
@@ -55,9 +73,10 @@ export function useFictionalLand(
       .then((doc: FictionalMapDoc) => {
         if (cancelled) return;
         src.setData(doc as unknown as MapData);
+        beachSrc?.setData(beachesFC(doc));
         if (flyOnChange) map.flyTo({ center: doc.center, zoom: doc.zoom, duration: 1500 });
       })
-      .catch(() => { if (!cancelled) src.setData(EMPTY); });
+      .catch(() => { if (!cancelled) { src.setData(EMPTY); beachSrc?.setData(EMPTY); } });
     return () => { cancelled = true; };
   }, [map, mapReady, mapId, apiBase, flyOnChange]);
 }

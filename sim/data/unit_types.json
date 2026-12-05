@@ -3214,7 +3214,8 @@
       ],
       "load_ticks": 20,
       "unload_ticks": 10,
-      "paradrop": true
+      "paradrop": true,
+      "runway_min": "rough"
     },
     "loadout_presets": {
       "standard": {
@@ -3257,7 +3258,8 @@
       ],
       "load_ticks": 20,
       "unload_ticks": 10,
-      "paradrop": true
+      "paradrop": true,
+      "runway_min": "paved"
     },
     "loadout_presets": {
       "standard": {
@@ -3301,7 +3303,8 @@
       ],
       "load_ticks": 30,
       "unload_ticks": 30,
-      "paradrop": false
+      "paradrop": false,
+      "landing": "well_deck"
     },
     "loadout_presets": {
       "standard": {
@@ -3345,7 +3348,8 @@
       ],
       "load_ticks": 30,
       "unload_ticks": 20,
-      "paradrop": false
+      "paradrop": false,
+      "landing": "beach"
     },
     "loadout_presets": {
       "standard": {
@@ -3358,6 +3362,94 @@
     "nato": {
       "dimension": "S",
       "function_id": "CALS",
+      "echelon": "-"
+    }
+  },
+  "cb90_squadron": {
+    "display_name": "CB90 Combat Boat Squadron (Sweden)",
+    "unit_class": "naval",
+    "sensor_km": 20,
+    "weapon_km": 0,
+    "attack_per_tick": 0,
+    "default_hp": 50,
+    "max_speed_kmh": 74,
+    "cruise_speed_kmh": 40,
+    "cruise_fuel_factor": 0.6,
+    "altitude_m": 3,
+    "rcs": 15.0,
+    "valid_targets": [],
+    "fuel_burn_per_tick": 0.25,
+    "fuel_idle_per_tick": 0.02,
+    "rearm_ticks": 60,
+    "data_link": true,
+    "is_surveillance": false,
+    "transport": {
+      "mode": "naval",
+      "capacity": 1,
+      "carries": [
+        "light"
+      ],
+      "load_ticks": 10,
+      "unload_ticks": 5,
+      "paradrop": false,
+      "landing": "anywhere"
+    },
+    "loadout_presets": {
+      "standard": {
+        "label": "Assault lift (12.7 mm / RBS 17 not modelled)",
+        "magazines": {}
+      }
+    },
+    "notes": "Stridsbåt 90H: 15.9 m, 40+ kn, 18-21 marines each, bow ramp lands troops directly on rocks, skerries and beaches. One unit = a boat squadron (~20 boats) lifting one light/amphibious battalion; lands almost anywhere, very fast, short range (~240 nm at 20 kn). Small, low craft (RCS ~15 m² for the dispersed group). Operated by Sweden (Amfibieregementet), Finland, Norway.",
+    "naval_class": "amphibious",
+    "nato": {
+      "dimension": "S",
+      "function_id": "CALC",
+      "echelon": "-"
+    }
+  },
+  "roro_ferry": {
+    "display_name": "RO-RO Ferry (requisitioned / sealift)",
+    "unit_class": "naval",
+    "sensor_km": 20,
+    "weapon_km": 0,
+    "attack_per_tick": 0,
+    "default_hp": 220,
+    "max_speed_kmh": 41,
+    "cruise_speed_kmh": 35,
+    "cruise_fuel_factor": 0.6,
+    "altitude_m": 25,
+    "rcs": 25000.0,
+    "valid_targets": [],
+    "fuel_burn_per_tick": 0.03,
+    "fuel_idle_per_tick": 0.005,
+    "rearm_ticks": 120,
+    "data_link": false,
+    "is_surveillance": false,
+    "transport": {
+      "mode": "naval",
+      "capacity": 1,
+      "carries": [
+        "light",
+        "medium",
+        "heavy"
+      ],
+      "load_ticks": 40,
+      "unload_ticks": 30,
+      "paradrop": false,
+      "landing": "port"
+    },
+    "loadout_presets": {
+      "standard": {
+        "label": "Sealift (unarmed)",
+        "magazines": {}
+      }
+    },
+    "notes": "Roll-on/roll-off vessel (e.g. requisitioned Baltic car ferry, or UK Point-class sealift): ~22 kn, drives a heavy battalion's vehicles on and off over a ramp, but only at a quay: needs a port its side holds at both ends. Offload speed scales with port quality (damaged port = slower). Unarmed, huge RCS, needs escort.",
+    "naval_class": "merchant",
+    "nato": {
+      "dimension": "S",
+      "function_id": "MTO",
       "echelon": "-"
     }
   },

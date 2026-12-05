@@ -36,13 +36,19 @@ def km_to_deg(lat: float, dx_km: float, dy_km: float):
 # ── Island definitions ───────────────────────────────────────────────────────
 # a/b: semi-axes (km); rot: ellipse rotation (deg, CCW from east);
 # bays: (angle_deg, depth_fraction, width_deg) notches carved into the coast.
+# beaches: (from_deg, to_deg) arcs of coast (bearing from island centre, CCW
+# from east) where beach/well-deck landing craft can land; the rest of the
+# coast is rocky/cliff (only "anywhere" craft like CB90, or a port).
 ISLANDS = {
     "aurelia": dict(center=(-125.2, -33.2), a=130, b=85, rot=20, seed=11,
-                    bays=[(-5, 0.16, 14), (95, 0.10, 18)]),
+                    bays=[(-5, 0.16, 14), (95, 0.10, 18)],
+                    beaches=[(25, 55), (-65, -35)]),
     "borvia":  dict(center=(-119.8, -34.6), a=140, b=80, rot=-15, seed=23,
-                    bays=[(185, 0.16, 14), (-70, 0.10, 20)]),
+                    bays=[(185, 0.16, 14), (-70, 0.10, 20)],
+                    beaches=[(135, 160), (205, 235)]),
     "calder":  dict(center=(-122.6, -31.3), a=55, b=40, rot=60, seed=37,
-                    bays=[(225, 0.15, 20)]),
+                    bays=[(225, 0.15, 20)],
+                    beaches=[(250, 290)]),
 }
 
 
@@ -70,6 +76,27 @@ def island_polygon(spec) -> Polygon:
     return poly
 
 
+def beach_lines(poly: Polygon, center, arcs):
+    """Coastline vertices whose bearing from the centre falls inside each arc."""
+    lon0, lat0 = center
+    coords = list(poly.exterior.coords)[:-1]
+    lines = []
+    for a0, a1 in arcs:
+        run = []
+        for lon, lat in coords + coords[:1]:
+            ang = math.degrees(math.atan2((lat - lat0), (lon - lon0) * math.cos(math.radians(lat0))))
+            rel = (ang - a0) % 360
+            if rel <= (a1 - a0) % 360:
+                run.append([lon, lat])
+            elif len(run) >= 2:
+                lines.append(run); run = []
+            else:
+                run = []
+        if len(run) >= 2:
+            lines.append(run)
+    return lines
+
+
 def coastal_point(poly: Polygon, center, angle_deg: float, offset_km: float):
     """Point on the outer coast along a bearing from center, moved offset_km
     inland (positive) or offshore (negative)."""
@@ -94,7 +121,7 @@ def interior_point(poly: Polygon, center, angle_deg: float, frac: float):
 
 def main() -> None:
     polys = {n: island_polygon(s) for n, s in ISLANDS.items()}
-    C = {n: s["center"] for n, s in ISLANDS.items()}
+    C = C_ = {n: s["center"] for n, s in ISLANDS.items()}
 
     # ── Map file: GeoJSON land, one feature per nation (+ foreign members) ──
     minx = min(p.bounds[0] for p in polys.values()) - 4.0
@@ -108,6 +135,7 @@ def main() -> None:
         "bounds": [round(minx, 2), round(miny, 2), round(maxx, 2), round(maxy, 2)],
         "center": [-122.5, -33.0],
         "zoom": 6,
+        "beaches": [ln for n, p in polys.items() for ln in beach_lines(p, C_[n], ISLANDS[n]["beaches"])],
         "features": [
             {"type": "Feature", "properties": {"name": n},
              "geometry": {"type": "Polygon", "coordinates": [list(p.exterior.coords)]}}
@@ -119,25 +147,28 @@ def main() -> None:
     map_path.write_text(json.dumps(map_doc))
 
     # ── Objectives ──────────────────────────────────────────────────────────
-    def obj(oid, name, otype, country, latlon):
-        return {"id": oid, "name": name, "lat": latlon[0], "lon": latlon[1],
-                "type": otype, "controlling_side": None, "country": country}
+    def obj(oid, name, otype, country, latlon, runway=None):
+        o = {"id": oid, "name": name, "lat": latlon[0], "lon": latlon[1],
+             "type": otype, "controlling_side": None, "country": country}
+        if runway:
+            o["runway"] = runway   # rough < paved < paved_long
+        return o
 
     A, B, K = polys["aurelia"], polys["borvia"], polys["calder"]
     objectives = [
         obj("aur_capital", "Aurelis", "city", "aurelia", coastal_point(A, C["aurelia"], 8, 5)),
         obj("aur_port", "Aurelis Naval Base", "port", "aurelia", coastal_point(A, C["aurelia"], -6, 1.5)),
-        obj("aur_ab_main", "Westmark AB", "airfield", "aurelia", interior_point(A, C["aurelia"], 170, 0.45)),
-        obj("aur_ab_north", "Northcape AB", "airfield", "aurelia", interior_point(A, C["aurelia"], 75, 0.55)),
+        obj("aur_ab_main", "Westmark AB", "airfield", "aurelia", interior_point(A, C["aurelia"], 170, 0.45), "paved_long"),
+        obj("aur_ab_north", "Northcape AB", "airfield", "aurelia", interior_point(A, C["aurelia"], 75, 0.55), "paved"),
         obj("aur_army", "Fort Cassel", "base", "aurelia", interior_point(A, C["aurelia"], -100, 0.35)),
         obj("bor_capital", "Borvograd", "city", "borvia", coastal_point(B, C["borvia"], 178, 5)),
         obj("bor_port", "Borvograd Naval Base", "port", "borvia", coastal_point(B, C["borvia"], 188, 1.5)),
-        obj("bor_ab_main", "Kazar AB", "airfield", "borvia", interior_point(B, C["borvia"], 10, 0.5)),
-        obj("bor_ab_south", "Sudovo AB", "airfield", "borvia", interior_point(B, C["borvia"], -95, 0.5)),
+        obj("bor_ab_main", "Kazar AB", "airfield", "borvia", interior_point(B, C["borvia"], 10, 0.5), "paved_long"),
+        obj("bor_ab_south", "Sudovo AB", "airfield", "borvia", interior_point(B, C["borvia"], -95, 0.5), "rough"),
         obj("bor_army", "Krasny Base", "base", "borvia", interior_point(B, C["borvia"], 100, 0.35)),
         obj("cal_city", "Calder Town", "city", "calder", coastal_point(K, C["calder"], 200, 3)),
         obj("cal_port", "Calder Harbour", "port", "calder", coastal_point(K, C["calder"], 225, 1.5)),
-        obj("cal_ab", "Calder Field", "airfield", "calder", interior_point(K, C["calder"], 30, 0.35)),
+        obj("cal_ab", "Calder Field", "airfield", "calder", interior_point(K, C["calder"], 30, 0.35), "paved"),
     ]
     # Maritime chokepoints: midpoint of the A–B gap, and the A/B/Calder triangle
     a_e = coastal_point(A, C["aurelia"], -15, 0)
@@ -187,6 +218,11 @@ def main() -> None:
         unit("aur_armor_1", "1 Armd Bn (Leopard 2A7)", "aurelia", "blue", "ground", "leopard2a7", at("aur_army")),
         unit("aur_inf_1", "3 Inf Bn", "aurelia", "blue", "ground", "infantry_light", at("aur_capital", 0, -0.12)),
         unit("aur_marines_1", "1 Marine Bn", "aurelia", "blue", "ground", "infantry_light", at("aur_port", 0.05, -0.15)),
+        unit("aur_armor_2", "2 Armd Bn (Leopard 2A7)", "aurelia", "blue", "ground", "leopard2a7", at("aur_army", 0.05, 0.08)),
+        unit("aur_cb90_1", "1 Amphibious Boat Sqn (CB90)", "aurelia", "blue", "naval", "cb90_squadron",
+             coastal_point(A, C["aurelia"], -6, -5), base="aur_port"),
+        unit("aur_roro_1", "Sealift Ferry (RO-RO)", "aurelia", "blue", "naval", "roro_ferry",
+             coastal_point(A, C["aurelia"], -2, -10), base="aur_port"),
         unit("aur_lpd_1", "Amphibious Group (LPD)", "aurelia", "blue", "naval", "lpd_rotterdam",
              coastal_point(A, C["aurelia"], -6, -8), base="aur_port"),
         unit("aur_c130_1", "Airlift Flight (C-130J)", "aurelia", "blue", "air", "c130j_transport",
@@ -217,8 +253,10 @@ def main() -> None:
                 {"type": "hold", "objective_id": "aur_capital", "priority": 1, "ground_count": 1, "air_count": 1},
                 {"type": "patrol", "objective_id": "strait_south", "priority": 2, "air_count": 1, "naval_count": 1},
                 {"type": "hold", "objective_id": "aur_ab_main", "priority": 3, "ground_count": 1, "air_count": 0},
-                # cross-water: needs the LPD (amphibious landing)
-                {"type": "capture", "objective_id": "bor_ab_south", "priority": 4, "ground_count": 1, "air_count": 0},
+                # staged invasion: light marines seize the port (CB90 lands anywhere) ...
+                {"type": "capture", "objective_id": "bor_port", "priority": 4, "ground_count": 1, "air_count": 0},
+                # ... heavy armour follows (LPD over a beach, or RO-RO once the port is held)
+                {"type": "capture", "objective_id": "bor_ab_south", "priority": 5, "ground_count": 1, "air_count": 0},
             ],
             "borvia": [
                 {"type": "strike", "objective_id": "aur_port", "priority": 1, "air_count": 1, "naval_count": 1},

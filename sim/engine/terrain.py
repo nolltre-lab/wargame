@@ -71,10 +71,51 @@ def available_maps() -> List[str]:
     return [EARTH] + sorted(f[:-8] for f in os.listdir(_MAPS_DIR) if f.endswith(".geojson"))
 
 
+# ── Beaches (landing-site suitability) ───────────────────────────────────────
+# A fictional map may list beach stretches (top-level "beaches": a list of
+# coordinate lines [[lon, lat], ...]) — the only coast where `beach`/`well_deck`
+# landing craft can put a battalion ashore. A map without beach data (incl.
+# Earth for now) treats every coast as a beach.
+BEACH_TOL_KM = 4.0
+_beaches = None          # Shapely MultiLineString or None (= no beach data)
+_beach_loaded = False
+
+
+def _load_beaches() -> None:
+    global _beaches, _beach_loaded
+    if _beach_loaded:
+        return
+    _beach_loaded = True
+    _beaches = None
+    if current_map == EARTH:
+        return
+    from shapely.geometry import MultiLineString
+    with open(_DATA_PATH) as f:
+        lines = json.load(f).get("beaches") or []
+    lines = [ln for ln in lines if len(ln) >= 2]
+    if lines:
+        _beaches = MultiLineString(lines)
+
+
+def has_beach_data() -> bool:
+    _load_beaches()
+    return _beaches is not None
+
+
+def is_beach(lat: float, lon: float) -> bool:
+    """True if a battalion can be landed over the shore here by beach/well-deck craft."""
+    _load_beaches()
+    if _beaches is None:
+        return True
+    import math as _math
+    tol_deg = BEACH_TOL_KM / 111.32 / max(0.2, _math.cos(_math.radians(lat))) ** 0.5
+    return _beaches.distance(Point(lon, lat)) <= tol_deg
+
+
 # Per-map cache of every lazily-built structure, so switching back to a map
 # already visited is instant (the Earth country/EEZ build costs ~3s).
 _STATE_KEYS = (
-    "_DATA_PATH", "_COUNTRIES_PATH", "_THEATER_BOX",
+    "_DATA_PATH", "_COUNTRIES_PATH", "_THEATER_BOX", "_beaches", "_beach_loaded",
     "_polygons", "_prepared", "_tree",
     "_c_polys", "_c_preps", "_c_names", "_c_sea_polys", "_c_tree", "_c_loaded",
     "_c_eez_polys", "_c_eez_preps", "_c_eez_names", "_c_eez_tree",
@@ -116,6 +157,7 @@ def set_map(map_id: Optional[str]) -> None:
     _c_polys, _c_preps, _c_names, _c_sea_polys, _c_tree = [], [], [], [], None
     _c_eez_polys, _c_eez_preps, _c_eez_names, _c_eez_tree = [], [], [], None
     _c_loaded = False
+    g["_beaches"], g["_beach_loaded"] = None, False
 
 _c_polys: list = []       # flat list of Shapely Polygons (land + sea, used for routing)
 _c_preps: list = []       # parallel: prepared versions
@@ -478,7 +520,8 @@ def same_landmass(lat1: float, lon1: float, lat2: float, lon2: float) -> bool:
 
 
 def landing_site(lat: float, lon: float, toward_lat: Optional[float] = None,
-                 toward_lon: Optional[float] = None) -> Optional[Tuple[Tuple[float, float], Tuple[float, float]]]:
+                 toward_lon: Optional[float] = None, beach_only: bool = False,
+                 standoff_km: float = 0.0) -> Optional[Tuple[Tuple[float, float], Tuple[float, float]]]:
     """Beach for an amphibious landing near (lat, lon): returns
     ((water_lat, water_lon), (land_lat, land_lon)) — where the ship stands off
     and where the battalion comes ashore — on the same landmass as the point.
@@ -486,6 +529,11 @@ def landing_site(lat: float, lon: float, toward_lat: Optional[float] = None,
     Candidate beaches are sampled around the point; the closest one is chosen,
     with a mild preference for the side facing (toward_lat, toward_lon) — the
     direction the landing force approaches from. None if no coast is found.
+
+    beach_only: only coast within BEACH_TOL_KM of a mapped beach qualifies
+    (beach/well-deck landing craft); False = any coast (small assault craft).
+    standoff_km: move the ship's position this far further out to sea along
+    the approach ray (well-deck ships launch landing craft from offshore).
     """
     import math as _math
     target_mass = landmass_id(lat, lon)
@@ -507,6 +555,13 @@ def landing_site(lat: float, lon: float, toward_lat: Optional[float] = None,
         llat, llon = snap_to_domain(wlat, wlon, need_land=True, max_search_deg=0.3)
         if landmass_id(llat, llon) != target_mass:
             continue  # nearest land to that water cell is another island
+        if beach_only and not is_beach(llat, llon):
+            continue
+        if standoff_km > 0:
+            off = standoff_km / 111.32
+            slat, slon = wlat + off * _math.cos(ang), wlon + off * _math.sin(ang) / cos_lat
+            if not is_land(slat, slon):
+                wlat, wlon = slat, slon
         score = r
         if toward_lat is not None and toward_lon is not None:
             # prefer beaches on the approach side (up to ~30% shorter effective distance)

@@ -20,7 +20,7 @@ const LIFT_PHASE_LABELS: Record<string, string> = {
   to_pickup: 'TO PICKUP', loading: 'LOADING', to_drop: 'EN ROUTE TO DROP', unloading: 'UNLOADING',
 };
 const LIFT_METHOD_LABELS: Record<string, string> = {
-  beach: 'amphibious landing', airland: 'air-landing', paradrop: 'paradrop',
+  beach: 'amphibious landing', port: 'port offload', airland: 'air-landing', paradrop: 'paradrop',
 };
 
 const STATUS_LABELS = {

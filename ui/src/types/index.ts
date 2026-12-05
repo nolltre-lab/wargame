@@ -91,6 +91,7 @@ export interface Objective {
   // the resolved value actually applied to rearm time (server-computed either way).
   base_quality?: number | null;
   base_quality_effective?: number;
+  runway?: 'rough' | 'paved' | 'paved_long' | null;   // aircraft acceptance (null = type default)
 }
 
 export type Coalitions = { blue: string[]; red: string[] };

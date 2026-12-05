@@ -107,7 +107,7 @@ function formatEvent(e: CombatEvent): { text: string; color: string } {
     const side = e.side ?? 'unknown';
     const color = side in SIDE_COLOR ? SIDE_COLOR[side as 'blue' | 'red'] : '#aaa';
     const how = e.method === 'paradrop' ? 'PARADROP' : e.method === 'airland' ? 'AIR-LANDED'
-      : e.method === 'beach' ? 'LANDED' : e.method === 'diverted' ? 'OFFLOADED (diverted)' : 'LANDED';
+      : e.method === 'beach' ? 'LANDED' : e.method === 'port' ? 'OFFLOADED IN PORT' : e.method === 'diverted' ? 'OFFLOADED (diverted)' : 'LANDED';
     const text =
       e.type === 'lift_assigned' ? `⇢ ${e.unit_name} → lifting ${e.target_name} to ${e.objective ?? '?'}`
       : e.type === 'embarked' ? `⇡ ${e.target_name} EMBARKED on ${e.unit_name}`

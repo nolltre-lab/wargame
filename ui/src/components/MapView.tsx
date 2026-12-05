@@ -236,6 +236,9 @@ function objPopupHTML(obj: Objective): string {
     (obj.base_quality_effective !== undefined
       ? `<div style="color:#6688aa;font-size:10px;">⚙ QUALITY ${obj.base_quality_effective.toFixed(2)}×</div>`
       : '') +
+    (obj.runway || obj.type === 'airfield'
+      ? `<div style="color:#6688aa;font-size:10px;">✈ RUNWAY ${(obj.runway ?? 'paved').replace('_', ' ').toUpperCase()}</div>`
+      : '') +
     storesRowsHTML(obj) +
     `</div>`;
 }

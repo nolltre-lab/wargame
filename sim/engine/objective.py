@@ -39,3 +39,8 @@ class Objective(BaseModel):
     # calibrated against; >1.0 = better-equipped/faster, <1.0 = more austere/slower.
     # See SimulationEngine._complete_rearm's turnaround-time calc.
     base_quality: Optional[float] = None
+
+    # Runway class for aircraft (transport.runway_min in unit_types.json):
+    # "rough" (unpaved/short strip) < "paved" (~1 800 m) < "paved_long" (2 500 m+).
+    # None = type default: airfield → "paved", anything else → no runway.
+    runway: Optional[str] = None

@@ -47,6 +47,8 @@ class Mission(BaseModel):
     drop_lon: Optional[float] = None
     land_lat: Optional[float] = None      # where the battalion comes ashore / lands
     land_lon: Optional[float] = None
+    port_id: Optional[str] = None         # RO-RO: port objective it unloads in
+    pickup_port_id: Optional[str] = None  # port objective it loads in (None = over the shore)
     lift_ticks_left: int = 0
     goal_owner: Optional[str] = None      # who the commander assigned this for: nation id, coalition ("blue"/"red"), or None (scenario/AI-reactive)
     status: MissionStatus = MissionStatus.EN_ROUTE

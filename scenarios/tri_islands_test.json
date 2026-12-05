@@ -37,7 +37,8 @@
       "lon": -125.7043,
       "type": "airfield",
       "controlling_side": null,
-      "country": "aurelia"
+      "country": "aurelia",
+      "runway": "paved_long"
     },
     {
       "id": "aur_ab_north",
@@ -46,7 +47,8 @@
       "lon": -125.053,
       "type": "airfield",
       "controlling_side": null,
-      "country": "aurelia"
+      "country": "aurelia",
+      "runway": "paved"
     },
     {
       "id": "aur_army",
@@ -82,7 +84,8 @@
       "lon": -119.132,
       "type": "airfield",
       "controlling_side": null,
-      "country": "borvia"
+      "country": "borvia",
+      "runway": "paved_long"
     },
     {
       "id": "bor_ab_south",
@@ -91,7 +94,8 @@
       "lon": -119.84,
       "type": "airfield",
       "controlling_side": null,
-      "country": "borvia"
+      "country": "borvia",
+      "runway": "rough"
     },
     {
       "id": "bor_army",
@@ -127,7 +131,8 @@
       "lon": -122.4388,
       "type": "airfield",
       "controlling_side": null,
-      "country": "calder"
+      "country": "calder",
+      "runway": "paved"
     },
     {
       "id": "strait_south",
@@ -231,6 +236,43 @@
       "lat": -33.2402,
       "lon": -124.3244,
       "airborne": true
+    },
+    {
+      "id": "aur_armor_2",
+      "name": "2 Armd Bn (Leopard 2A7)",
+      "nation": "aurelia",
+      "side": "blue",
+      "unit_class": "ground",
+      "unit_type": "leopard2a7",
+      "lat": -33.4351,
+      "lon": -125.1801,
+      "airborne": true
+    },
+    {
+      "id": "aur_cb90_1",
+      "name": "1 Amphibious Boat Sqn (CB90)",
+      "nation": "aurelia",
+      "side": "blue",
+      "unit_class": "naval",
+      "unit_type": "cb90_squadron",
+      "lat": -33.2963,
+      "lon": -124.105,
+      "airborne": true,
+      "home_base_lat": -33.2902,
+      "home_base_lon": -124.1744
+    },
+    {
+      "id": "aur_roro_1",
+      "name": "Sealift Ferry (RO-RO)",
+      "nation": "aurelia",
+      "side": "blue",
+      "unit_class": "naval",
+      "unit_type": "roro_ferry",
+      "lat": -33.2346,
+      "lon": -124.0155,
+      "airborne": true,
+      "home_base_lat": -33.2902,
+      "home_base_lon": -124.1744
     },
     {
       "id": "aur_lpd_1",
@@ -393,8 +435,15 @@
       },
       {
         "type": "capture",
-        "objective_id": "bor_ab_south",
+        "objective_id": "bor_port",
         "priority": 4,
+        "ground_count": 1,
+        "air_count": 0
+      },
+      {
+        "type": "capture",
+        "objective_id": "bor_ab_south",
+        "priority": 5,
         "ground_count": 1,
         "air_count": 0
       }

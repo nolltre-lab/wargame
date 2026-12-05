@@ -15,7 +15,15 @@ lift as a LIFT mission on the transport:
                  the map ashore and resumes its mission on foot; the transport
                  RTBs.
 
+Landing modes (unit_types transport.landing, ships): "anywhere" (small assault
+craft, e.g. CB90: any coast), "beach" (LST: mapped beaches only), "well_deck"
+(LPD: mapped beaches, ship stands off ~6 km and lands by landing craft),
+"port" (RO-RO: only into a port its side holds; heavy lift, offload speed =
+port quality). Aircraft need a runway of at least transport.runway_min
+("rough" < "paved" < "paved_long") at pickup and air-landing site.
+
 Methods: "beach" (ships, landing site chosen by terrain.landing_site),
+"port" (RO-RO into a held port),
 "airland" (aircraft land at a friendly/neutral-held airfield on the target
 landmass, or the target itself if it is such an airfield), "paradrop"
 (airborne-capable battalions only, near the objective, 10% HP dispersal loss).
@@ -106,10 +114,74 @@ def _nearest(objs, lat: float, lon: float):
     return min(objs, key=lambda o: haversine(lat, lon, o.lat, o.lon), default=None)
 
 
+RUNWAY_RANK = {"rough": 0, "paved": 1, "paved_long": 2}
+WELL_DECK_STANDOFF_KM = 6.0
+
+
+def landing_mode(transport: Unit) -> str:
+    """Naval: anywhere | beach | well_deck | port. Air transports: "airfield"."""
+    spec = transport_spec(transport) or {}
+    if spec.get("mode") == "air":
+        return "airfield"
+    return spec.get("landing", "beach")
+
+
+def runway_of(obj: "Objective") -> Optional[str]:
+    if obj.runway:
+        return obj.runway
+    return "paved" if obj.type.value == "airfield" else None
+
+
+def runway_ok(transport: Unit, obj: "Objective") -> bool:
+    rw = runway_of(obj)
+    need = (transport_spec(transport) or {}).get("runway_min", "paved")
+    return rw is not None and RUNWAY_RANK.get(rw, -1) >= RUNWAY_RANK.get(need, 1)
+
+
+ROUTE_FACTOR = {"naval": 1.3, "air": 1.05}   # straight line → routed distance
+FUEL_RESERVE_PCT = 10.0
+
+
+def _fuel_per_km(transport: Unit) -> float:
+    """% fuel per km at cruise (burn rates are calibrated per 60 s tick)."""
+    lib = UNIT_TYPE_LIB.get(transport.unit_type, {})
+    cruise = float(lib.get("cruise_speed_kmh", transport.max_speed)) or 1.0
+    burn = float(lib.get("fuel_burn_per_tick", 0.2)) * float(lib.get("cruise_fuel_factor", 1.0))
+    return burn / (cruise / 60.0)
+
+
+def _in_range(transport: Unit, plan: dict, objectives: Dict[str, "Objective"]) -> bool:
+    """Can the transport fly/sail to pickup, to the drop, and back to a friendly
+    base on its fuel (with a reserve)? Rejects e.g. a CB90 squadron (≈445 km
+    range) for a 250 km open-sea crossing it couldn't return from."""
+    from .ai import _usable_base
+    side = transport.side.value
+    bases = [o for o in objectives.values()
+             if o.controlling_side == side and _usable_base(transport, o)]
+    home = _nearest(bases, *plan["drop"])
+    if home is None:
+        return False
+    km = (haversine(transport.lat, transport.lon, *plan["pickup"])
+          + haversine(*plan["pickup"], *plan["drop"])
+          + haversine(*plan["drop"], home.lat, home.lon))
+    km *= ROUTE_FACTOR.get((transport_spec(transport) or {}).get("mode", "naval"), 1.3)
+    return km * _fuel_per_km(transport) <= transport.fuel_pct - FUEL_RESERVE_PCT
+
+
 def plan_lift(transport: Unit, cargo: Unit, obj: "Objective",
               objectives: Dict[str, "Objective"]) -> Optional[dict]:
+    plan = _plan_geometry(transport, cargo, obj, objectives)
+    if plan is None or not _in_range(transport, plan, objectives):
+        return None
+    return plan
+
+
+def _plan_geometry(transport: Unit, cargo: Unit, obj: "Objective",
+                   objectives: Dict[str, "Objective"]) -> Optional[dict]:
     """Pickup/drop geometry for carrying `cargo` to `obj`, or None if this
-    transport can't do it (wrong cargo class, no usable airfield, no beach)."""
+    transport can't do it: wrong cargo class, nowhere it may land (no mapped
+    beach for beach/well-deck craft, no port its side holds for a RO-RO, no
+    runway it can use for an aircraft), or no embark point."""
     spec = transport_spec(transport)
     if not spec or not can_carry(transport, cargo):
         return None
@@ -124,37 +196,63 @@ def plan_lift(transport: Unit, cargo: Unit, obj: "Objective",
         return terrain.landmass_id(o.lat, o.lon) == mass
 
     if spec["mode"] == "naval":
+        mode = landing_mode(transport)
+
         def coastal(o) -> bool:
             if o.type.value == "port":
                 return True
             w = terrain.snap_to_domain(o.lat, o.lon, need_land=False, max_search_deg=0.2)
             return not terrain.is_land(*w) and haversine(o.lat, o.lon, *w) <= COASTAL_KM
 
-        ports = [o for o in objectives.values() if o.type.value in PORT_TYPES
-                 and o.controlling_side == side and on_mass(o, cargo_mass) and coastal(o)]
-        port = _nearest(ports, cargo.lat, cargo.lon)
+        def held_ports(mass):
+            return [o for o in objectives.values() if o.type.value in PORT_TYPES
+                    and o.controlling_side == side and on_mass(o, mass) and coastal(o)]
+
+        def port_points(port):
+            return (terrain.snap_to_domain(port.lat, port.lon, need_land=False),
+                    terrain.snap_to_domain(port.lat, port.lon, need_land=True))
+
+        # Embark: a held port if there is one; otherwise over the shore (not RO-RO).
+        port = _nearest(held_ports(cargo_mass), cargo.lat, cargo.lon)
+        pickup_port = None
         if port is not None:
-            embark = terrain.snap_to_domain(port.lat, port.lon, need_land=True)
-            pickup = terrain.snap_to_domain(port.lat, port.lon, need_land=False)
-        else:  # no friendly port on this landmass — embark over a beach
-            site = terrain.landing_site(cargo.lat, cargo.lon, obj.lat, obj.lon)
+            pickup, embark = port_points(port)
+            pickup_port = port.id
+        elif mode == "port":
+            return None
+        else:
+            site = terrain.landing_site(cargo.lat, cargo.lon, obj.lat, obj.lon,
+                                        beach_only=(mode != "anywhere"))
             if site is None:
                 return None
             pickup, embark = site
-        site = terrain.landing_site(obj.lat, obj.lon, pickup[0], pickup[1])
+
+        # Land: RO-RO only into a port its side holds on the target landmass;
+        # landing craft over a suitable shore near the objective.
+        if mode == "port":
+            dest = _nearest(held_ports(target_mass), obj.lat, obj.lon)
+            if dest is None:
+                return None
+            drop, land = port_points(dest)
+            return {"method": "port", "pickup": pickup, "embark": embark, "drop": drop,
+                    "land": land, "port_id": dest.id, "pickup_port_id": pickup_port}
+        site = terrain.landing_site(obj.lat, obj.lon, pickup[0], pickup[1],
+                                    beach_only=(mode != "anywhere"),
+                                    standoff_km=WELL_DECK_STANDOFF_KM if mode == "well_deck" else 0.0)
         if site is None:
             return None
         drop, land = site
-        return {"method": "beach", "pickup": pickup, "embark": embark, "drop": drop, "land": land}
+        return {"method": "beach", "pickup": pickup, "embark": embark, "drop": drop,
+                "land": land, "pickup_port_id": pickup_port}
 
-    # Air transport
-    airfields = [o for o in objectives.values() if o.type.value == "airfield"]
-    origin = _nearest([o for o in airfields if o.controlling_side == side and on_mass(o, cargo_mass)],
-                      cargo.lat, cargo.lon)
+    # Air transport: needs a runway it can use at both ends (except paradrop).
+    airfields = [o for o in objectives.values() if runway_of(o) is not None]
+    origin = _nearest([o for o in airfields if o.controlling_side == side and on_mass(o, cargo_mass)
+                       and runway_ok(transport, o)], cargo.lat, cargo.lon)
     if origin is None:
         return None
     pickup = embark = (origin.lat, origin.lon)
-    if obj.type.value == "airfield" and obj.controlling_side != enemy:
+    if runway_of(obj) is not None and obj.controlling_side != enemy and runway_ok(transport, obj):
         return {"method": "airland", "pickup": pickup, "embark": embark,
                 "drop": (obj.lat, obj.lon), "land": (obj.lat, obj.lon)}
     if airborne_capable(cargo) and spec.get("paradrop", False):
@@ -164,8 +262,8 @@ def plan_lift(transport: Unit, cargo: Unit, obj: "Objective",
         if terrain.landmass_id(dz[0], dz[1]) != target_mass:
             dz = terrain.snap_to_domain(obj.lat, obj.lon, need_land=True)
         return {"method": "paradrop", "pickup": pickup, "embark": embark, "drop": dz, "land": dz}
-    dest = _nearest([o for o in airfields if o.controlling_side != enemy and on_mass(o, target_mass)],
-                    obj.lat, obj.lon)
+    dest = _nearest([o for o in airfields if o.controlling_side != enemy and on_mass(o, target_mass)
+                     and runway_ok(transport, o)], obj.lat, obj.lon)
     if dest is None:
         return None
     return {"method": "airland", "pickup": pickup, "embark": embark,
@@ -223,6 +321,13 @@ def _go(unit: Unit, lat: float, lon: float, neutral: set) -> None:
 def _ticks(engine, minutes: float) -> int:
     """Sim-minutes → ticks at the current tick duration (min 1)."""
     return max(1, int(round(minutes * 60.0 / max(1.0, engine.tick_duration))))
+
+
+def _port_speed(engine, port_id: Optional[str]) -> float:
+    """Loading/offload speed factor at a port = its facility quality (the same
+    base_quality used for rearm turnaround; a damaged port is slower). 1.0 off a beach."""
+    obj = engine.objectives.get(port_id or "")
+    return max(0.2, engine._base_quality(obj)) if obj is not None else 1.0
 
 
 def _arrived(unit: Unit, lat: float, lon: float) -> bool:
@@ -290,7 +395,7 @@ def update(engine) -> List[dict]:
                 u.lift_id = None
 
     # 3. Transports that diverted (bingo fuel etc.) with cargo: unload at the base.
-    for t in units.values():
+    for t in list(units.values()):
         if t.cargo and (t.mission is None or t.mission.type != MissionType.LIFT) and t.rearming:
             for cid in list(t.cargo):
                 cargo = embarked.get(cid)
@@ -322,6 +427,7 @@ def update(engine) -> List[dict]:
             embark_lat=plan["embark"][0], embark_lon=plan["embark"][1],
             drop_lat=plan["drop"][0], drop_lon=plan["drop"][1],
             land_lat=plan["land"][0], land_lon=plan["land"][1],
+            port_id=plan.get("port_id"), pickup_port_id=plan.get("pickup_port_id"),
         )
         t.waypoints = []
         cargo.lift_id = t.id
@@ -360,7 +466,8 @@ def update(engine) -> List[dict]:
                 _go(cargo, m.embark_lat, m.embark_lon, neutral)
             if t_ready and c_ready:
                 m.lift_phase = "loading"
-                m.lift_ticks_left = _ticks(engine, spec.get("load_ticks", 20))
+                m.lift_ticks_left = _ticks(engine, spec.get("load_ticks", 20)
+                                           / _port_speed(engine, m.pickup_port_id))
                 if t.unit_class == UnitClass.AIR:
                     t.airborne = False
 
@@ -384,7 +491,8 @@ def update(engine) -> List[dict]:
                 if m.lift_method == "paradrop":
                     m.lift_ticks_left = _ticks(engine, PARADROP_UNLOAD_MIN)
                 else:
-                    m.lift_ticks_left = _ticks(engine, spec.get("unload_ticks", 20))
+                    m.lift_ticks_left = _ticks(engine, spec.get("unload_ticks", 20)
+                                               / _port_speed(engine, m.port_id))
                     if t.unit_class == UnitClass.AIR:
                         t.airborne = False
             else:
