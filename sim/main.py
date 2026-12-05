@@ -185,6 +185,7 @@ async def list_theaters() -> list:
             "id": data.get("id", p.stem),
             "name": data.get("name", p.stem),
             "description": data.get("description", ""),
+            "map": data.get("map", "earth"),
         })
     return result
 
@@ -200,10 +201,31 @@ async def get_theater(theater_id: str) -> dict:
         return json.load(f)
 
 
+# ── Map endpoints (real Earth vs fictional maps) ─────────────────────────────
+
+@app.get("/maps")
+async def list_maps() -> list:
+    """Available map ids: "earth" (real coastline) plus fictional maps."""
+    from engine import terrain
+    return terrain.available_maps()
+
+
+@app.get("/maps/{map_id}")
+async def get_map(map_id: str) -> dict:
+    """A fictional map's land GeoJSON (with id/name/bounds/center/zoom) for
+    the frontend to draw. "earth" has no file — the basemap already shows it."""
+    from engine import terrain
+    path = terrain.map_path(map_id)
+    if path is None:
+        raise HTTPException(status_code=404, detail="Map not found")
+    with open(path) as f:
+        return json.load(f)
+
+
 # ── Territory boundary overlay ────────────────────────────────────────────────
 
 @app.get("/territories")
-async def get_territories() -> dict:
+async def get_territories(map: Optional[str] = None) -> dict:
     """
     Return 12nm territorial-sea and 200nm EEZ polygons (offshore only, land
     excluded) as a single GeoJSON FeatureCollection, tagged by
@@ -213,9 +235,27 @@ async def get_territories() -> dict:
     the two zones differently (territorial = narrower/more opaque band, eez =
     wider/lighter wash). Routing code uses the full land+sea territory (air)
     or the EEZ (naval) internally; this endpoint is display-only.
+
+    `?map=<id>` returns zones for another map (e.g. the builder previewing a
+    fictional theater) without disturbing the running sim: the switch and
+    switch-back happen synchronously (no await in between), and per-map
+    caching keeps both cheap after first use.
     """
-    from shapely.geometry import mapping as shapely_mapping
     from engine import terrain as t
+
+    previous = t.current_map
+    try:
+        t.set_map(map or previous)
+    except ValueError as e:
+        raise HTTPException(status_code=404, detail=str(e))
+    try:
+        return _territories_fc(t)
+    finally:
+        t.set_map(previous)
+
+
+def _territories_fc(t) -> dict:
+    from shapely.geometry import mapping as shapely_mapping
 
     t._load_countries()
     features = []
@@ -299,6 +339,67 @@ async def set_nation_coalition(nation_id: str, req: CoalitionRequest) -> dict:
         raise HTTPException(status_code=400, detail=str(e))
     await broadcast(sim.get_state())
     return {"nation": nation_id.lower(), "coalition": req.coalition, "events": events}
+
+
+# ── Relations endpoints (Shared Foundation — data only) ─────────────────────
+
+def _nation_ids(csv: Optional[str]) -> List[str]:
+    if not csv:
+        return sim.relations.nations()
+    ids = [n.strip().lower() for n in csv.split(",") if n.strip()]
+    unknown = [n for n in ids if sim.nations.get(n) is None]
+    if unknown:
+        raise HTTPException(status_code=400, detail=f"unknown nation(s): {', '.join(unknown)}")
+    return ids
+
+
+@app.get("/relations")
+async def get_relations(nations: Optional[str] = None) -> dict:
+    """Directed opinion matrix {a: {b: how a views b}} and public reputations.
+    `?nations=estonia,russia` limits to those nations."""
+    ids = _nation_ids(nations)
+    return {"opinion": sim.relations.matrix(ids), "reputation": sim.relations.reputations(ids)}
+
+
+@app.get("/relations/log")
+async def get_relations_log(since_tick: int = 0) -> list:
+    """Every opinion/reputation change since `since_tick` (oldest first)."""
+    return [e for e in sim.relations.log if e["tick"] >= since_tick]
+
+
+class OpinionAdjust(BaseModel):
+    from_nation: str
+    to_nation: str
+    delta: float
+    reason: str = "manual"
+    mutual: bool = False
+
+
+@app.post("/relations/opinion")
+async def adjust_opinion(req: OpinionAdjust) -> dict:
+    """Manual/debug adjustment of how one nation views another."""
+    _nation_ids(f"{req.from_nation},{req.to_nation}")
+    value = sim.relations.adjust_opinion(req.from_nation, req.to_nation, req.delta,
+                                         req.reason, sim.tick_count, mutual=req.mutual)
+    return {"from": req.from_nation.lower(), "to": req.to_nation.lower(), "value": value}
+
+
+class ReputationAdjust(BaseModel):
+    nation: str
+    kind: str
+    delta: float
+    reason: str = "manual"
+
+
+@app.post("/relations/reputation")
+async def adjust_reputation(req: ReputationAdjust) -> dict:
+    """Manual/debug adjustment of a nation's public reputation."""
+    _nation_ids(req.nation)
+    try:
+        value = sim.relations.adjust_reputation(req.nation, req.kind, req.delta, req.reason, sim.tick_count)
+    except ValueError as e:
+        raise HTTPException(status_code=400, detail=str(e))
+    return {"nation": req.nation.lower(), "kind": req.kind, "value": value}
 
 
 class LoadRequest(BaseModel):

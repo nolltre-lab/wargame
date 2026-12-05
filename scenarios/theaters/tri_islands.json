@@ -1,0 +1,156 @@
+{
+  "id": "tri_islands",
+  "name": "Tri-Islands (fictional)",
+  "description": "Three fictional island nations: Aurelia (W) vs Borvia (E), neutral Calder (N) in between. Contained test theater.",
+  "map": "tri_islands",
+  "center": [
+    -122.5,
+    -33.0
+  ],
+  "zoom": 6,
+  "default_coalitions": {
+    "blue": [
+      "aurelia"
+    ],
+    "red": [
+      "borvia"
+    ]
+  },
+  "objectives": [
+    {
+      "id": "aur_capital",
+      "name": "Aurelis",
+      "lat": -33.059,
+      "lon": -124.0012,
+      "type": "city",
+      "controlling_side": null,
+      "country": "aurelia"
+    },
+    {
+      "id": "aur_port",
+      "name": "Aurelis Naval Base",
+      "lat": -33.2902,
+      "lon": -124.1744,
+      "type": "port",
+      "controlling_side": null,
+      "country": "aurelia"
+    },
+    {
+      "id": "aur_ab_main",
+      "name": "Westmark AB",
+      "lat": -33.1256,
+      "lon": -125.7043,
+      "type": "airfield",
+      "controlling_side": null,
+      "country": "aurelia"
+    },
+    {
+      "id": "aur_ab_north",
+      "name": "Northcape AB",
+      "lat": -32.741,
+      "lon": -125.053,
+      "type": "airfield",
+      "controlling_side": null,
+      "country": "aurelia"
+    },
+    {
+      "id": "aur_army",
+      "name": "Fort Cassel",
+      "lat": -33.4851,
+      "lon": -125.2601,
+      "type": "base",
+      "controlling_side": null,
+      "country": "aurelia"
+    },
+    {
+      "id": "bor_capital",
+      "name": "Borvograd",
+      "lat": -34.5635,
+      "lon": -121.0711,
+      "type": "city",
+      "controlling_side": null,
+      "country": "borvia"
+    },
+    {
+      "id": "bor_port",
+      "name": "Borvograd Naval Base",
+      "lat": -34.7235,
+      "lon": -120.8673,
+      "type": "port",
+      "controlling_side": null,
+      "country": "borvia"
+    },
+    {
+      "id": "bor_ab_main",
+      "name": "Kazar AB",
+      "lat": -34.5031,
+      "lon": -119.132,
+      "type": "airfield",
+      "controlling_side": null,
+      "country": "borvia"
+    },
+    {
+      "id": "bor_ab_south",
+      "name": "Sudovo AB",
+      "lat": -34.9759,
+      "lon": -119.84,
+      "type": "airfield",
+      "controlling_side": null,
+      "country": "borvia"
+    },
+    {
+      "id": "bor_army",
+      "name": "Krasny Base",
+      "lat": -34.3375,
+      "lon": -119.8562,
+      "type": "base",
+      "controlling_side": null,
+      "country": "borvia"
+    },
+    {
+      "id": "cal_city",
+      "name": "Calder Town",
+      "lat": -31.4381,
+      "lon": -123.0441,
+      "type": "city",
+      "controlling_side": null,
+      "country": "calder"
+    },
+    {
+      "id": "cal_port",
+      "name": "Calder Harbour",
+      "lat": -31.5785,
+      "lon": -122.926,
+      "type": "port",
+      "controlling_side": null,
+      "country": "calder"
+    },
+    {
+      "id": "cal_ab",
+      "name": "Calder Field",
+      "lat": -31.2205,
+      "lon": -122.4388,
+      "type": "airfield",
+      "controlling_side": null,
+      "country": "calder"
+    },
+    {
+      "id": "strait_south",
+      "name": "Southern Passage",
+      "lat": -33.867,
+      "lon": -122.6592,
+      "type": "maritime",
+      "controlling_side": null,
+      "country": null
+    },
+    {
+      "id": "strait_north",
+      "name": "Calder Strait",
+      "lat": -32.6333,
+      "lon": -122.5333,
+      "type": "maritime",
+      "controlling_side": null,
+      "country": null
+    }
+  ]
+}

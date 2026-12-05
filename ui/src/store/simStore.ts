@@ -44,6 +44,7 @@ export const useSimStore = create<SimStore>((set, get) => ({
   selectedWeaponKey: null,
   selectedWeaponRange: null,
   tick_duration_s: 60,
+  map: 'earth',
   speed_multiplier: 1,
   perspective: 'god',
 
@@ -72,6 +73,7 @@ export const useSimStore = create<SimStore>((set, get) => ({
         blue_detected_missiles: state.blue_detected_missiles ?? [],
         red_detected_missiles: state.red_detected_missiles ?? [],
         tick_duration_s: state.tick_duration_s ?? 60,
+        map: state.map ?? 'earth',
         speed_multiplier: state.speed_multiplier ?? 1,
         latestEvents: incoming,
         eventLog: newLog,

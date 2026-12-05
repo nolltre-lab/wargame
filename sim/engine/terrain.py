@@ -25,9 +25,10 @@ from shapely.geometry import Point, shape, LineString, MultiPoint
 from shapely.prepared import prep
 from shapely.strtree import STRtree
 
-_DATA_PATH = os.path.join(
+_EARTH_LAND_PATH = os.path.join(
     os.path.dirname(__file__), "..", "data", "coastline", "ne_10m_land.geojson"
 )
+_DATA_PATH = _EARTH_LAND_PATH
 
 _polygons: list = []
 _prepared: list = []
@@ -35,9 +36,86 @@ _tree: STRtree | None = None
 
 # ── Country polygon data (Natural Earth 110m) ─────────────────────────────────
 
-_COUNTRIES_PATH = os.path.join(
+_EARTH_COUNTRIES_PATH = os.path.join(
     os.path.dirname(__file__), "..", "data", "countries", "ne_10m_countries_baltic.geojson"
 )
+_COUNTRIES_PATH = _EARTH_COUNTRIES_PATH
+# Theater box (min_lon, min_lat, max_lon, max_lat) that country/EEZ
+# computation is clipped to. Baltic for the real-world map; a fictional map
+# supplies its own `bounds`.
+_EARTH_THEATER_BOX = (7.0, 50.0, 37.0, 71.0)
+_THEATER_BOX = _EARTH_THEATER_BOX
+
+# ── Map selection ─────────────────────────────────────────────────────────────
+# "earth" = real Natural Earth coastline + Baltic country data (default).
+# Any other id = a fictional map file sim/data/maps/<id>.geojson: a GeoJSON
+# FeatureCollection of land polygons with properties.name = owning nation,
+# plus top-level `bounds` [min_lon, min_lat, max_lon, max_lat]. The same file
+# is both the land/water model and the country/EEZ model — no real land exists
+# on a fictional map.
+_MAPS_DIR = os.path.join(os.path.dirname(__file__), "..", "data", "maps")
+EARTH = "earth"
+current_map = EARTH
+
+
+def map_path(map_id: str) -> Optional[str]:
+    """Path of a fictional map file, or None if it doesn't exist."""
+    safe = "".join(ch for ch in map_id if ch.isalnum() or ch in "_-")
+    path = os.path.join(_MAPS_DIR, f"{safe}.geojson")
+    return path if os.path.exists(path) else None
+
+
+def available_maps() -> List[str]:
+    if not os.path.isdir(_MAPS_DIR):
+        return [EARTH]
+    return [EARTH] + sorted(f[:-8] for f in os.listdir(_MAPS_DIR) if f.endswith(".geojson"))
+
+
+# Per-map cache of every lazily-built structure, so switching back to a map
+# already visited is instant (the Earth country/EEZ build costs ~3s).
+_STATE_KEYS = (
+    "_DATA_PATH", "_COUNTRIES_PATH", "_THEATER_BOX",
+    "_polygons", "_prepared", "_tree",
+    "_c_polys", "_c_preps", "_c_names", "_c_sea_polys", "_c_tree", "_c_loaded",
+    "_c_eez_polys", "_c_eez_preps", "_c_eez_names", "_c_eez_tree",
+)
+_map_cache: dict = {}
+
+
+def set_map(map_id: Optional[str]) -> None:
+    """Switch the land/water + country model. The outgoing map's structures
+    are cached; an unvisited map starts empty and builds lazily on first
+    query. No-op if unchanged."""
+    global current_map, _DATA_PATH, _COUNTRIES_PATH, _THEATER_BOX
+    global _polygons, _prepared, _tree
+    global _c_polys, _c_preps, _c_names, _c_sea_polys, _c_tree, _c_loaded
+    global _c_eez_polys, _c_eez_preps, _c_eez_names, _c_eez_tree
+    map_id = (map_id or EARTH).strip().lower()
+    if map_id == current_map:
+        return
+    if map_id != EARTH and map_path(map_id) is None:
+        raise ValueError(f"unknown map {map_id!r} (available: {', '.join(available_maps())})")
+    g = globals()
+    _map_cache[current_map] = {k: g[k] for k in _STATE_KEYS}
+    if map_id in _map_cache:
+        g.update(_map_cache[map_id])
+        current_map = map_id
+        return
+    if map_id == EARTH:
+        _DATA_PATH, _COUNTRIES_PATH, _THEATER_BOX = _EARTH_LAND_PATH, _EARTH_COUNTRIES_PATH, _EARTH_THEATER_BOX
+    else:
+        path = map_path(map_id)
+        with open(path) as f:
+            bounds = json.load(f).get("bounds")
+        if not bounds or len(bounds) != 4:
+            raise ValueError(f"map {map_id!r} has no valid `bounds`")
+        _DATA_PATH = _COUNTRIES_PATH = path
+        _THEATER_BOX = tuple(float(v) for v in bounds)
+    current_map = map_id
+    _polygons, _prepared, _tree = [], [], None
+    _c_polys, _c_preps, _c_names, _c_sea_polys, _c_tree = [], [], [], [], None
+    _c_eez_polys, _c_eez_preps, _c_eez_names, _c_eez_tree = [], [], [], None
+    _c_loaded = False
 
 _c_polys: list = []       # flat list of Shapely Polygons (land + sea, used for routing)
 _c_preps: list = []       # parallel: prepared versions
@@ -99,7 +177,7 @@ def _load_countries() -> None:
 
     # Theater box — clips all computation to the Baltic region.
     # Russia and Norway have global polygons (-180→180° / Antarctic); clip first.
-    theater = shapely_box(7.0, 50.0, 37.0, 71.0)
+    theater = shapely_box(*_THEATER_BOX)
     _TERRITORY_BUFFER_DEG = 0.22
     _MIN_AREA_DEG2 = 0.005  # discard sub-pixel sea zone fragments
 
@@ -370,6 +448,77 @@ def snap_to_domain(lat: float, lon: float, need_land: bool, max_search_deg: floa
     return (lat, lon)
 
 
+# ── Landmasses (for amphibious / airborne transport) ─────────────────────────
+
+_landmass_cache: dict = {}
+
+
+def landmass_id(lat: float, lon: float) -> Optional[int]:
+    """Index of the land polygon containing the point (snapped to the nearest
+    land if it sits just offshore, e.g. a coastal port). None if no land nearby.
+    Two points on the same id are reachable by ground units without transport."""
+    key = (current_map, round(lat, 3), round(lon, 3))
+    if key in _landmass_cache:
+        return _landmass_cache[key]
+    _load()
+    slat, slon = snap_to_domain(lat, lon, need_land=True, max_search_deg=0.3)
+    pt = Point(slon, slat)
+    result = None
+    for idx in _tree.query(pt):
+        if _prepared[idx].contains(pt):
+            result = int(idx)
+            break
+    _landmass_cache[key] = result
+    return result
+
+
+def same_landmass(lat1: float, lon1: float, lat2: float, lon2: float) -> bool:
+    a = landmass_id(lat1, lon1)
+    return a is not None and a == landmass_id(lat2, lon2)
+
+
+def landing_site(lat: float, lon: float, toward_lat: Optional[float] = None,
+                 toward_lon: Optional[float] = None) -> Optional[Tuple[Tuple[float, float], Tuple[float, float]]]:
+    """Beach for an amphibious landing near (lat, lon): returns
+    ((water_lat, water_lon), (land_lat, land_lon)) — where the ship stands off
+    and where the battalion comes ashore — on the same landmass as the point.
+
+    Candidate beaches are sampled around the point; the closest one is chosen,
+    with a mild preference for the side facing (toward_lat, toward_lon) — the
+    direction the landing force approaches from. None if no coast is found.
+    """
+    import math as _math
+    target_mass = landmass_id(lat, lon)
+    if target_mass is None:
+        return None
+    cos_lat = max(0.01, _math.cos(_math.radians(lat)))
+    best, best_score = None, float("inf")
+    for i in range(24):
+        ang = 2 * _math.pi * i / 24
+        # walk outward until the first water cell
+        r = _GRID_DEG
+        while r <= 2.0:
+            wlat, wlon = lat + r * _math.cos(ang), lon + r * _math.sin(ang) / cos_lat
+            if not is_land(wlat, wlon):
+                break
+            r += _GRID_DEG
+        else:
+            continue
+        llat, llon = snap_to_domain(wlat, wlon, need_land=True, max_search_deg=0.3)
+        if landmass_id(llat, llon) != target_mass:
+            continue  # nearest land to that water cell is another island
+        score = r
+        if toward_lat is not None and toward_lon is not None:
+            # prefer beaches on the approach side (up to ~30% shorter effective distance)
+            dx, dy = (toward_lon - lon) * cos_lat, toward_lat - lat
+            norm = _math.hypot(dx, dy) or 1.0
+            facing = (_math.sin(ang) * dx + _math.cos(ang) * dy) / norm
+            score *= 1.0 - 0.3 * facing
+        if score < best_score:
+            best_score, best = score, ((round(wlat, 5), round(wlon, 5)), (llat, llon))
+    return best
+
+
 def _route_crosses(lat1, lon1, lat2, lon2, want_land: bool, samples: int) -> bool:
     for i in range(1, samples):
         t = i / samples
@@ -485,7 +634,12 @@ def find_route(
         path_cells.append(node)
     path_cells.reverse()
 
-    pts = [cell_center(c) for c in path_cells]
+    # Start/goal cells are exempt from the passable check, so their centres can
+    # lie in the wrong domain (e.g. a ship in a narrow bay whose cell centre is
+    # on land) — an unreachable waypoint the terrain guard would pin the unit
+    # against forever. The unit is already at the start and the true destination
+    # is appended, so only intermediate cell centres become waypoints.
+    pts = [cell_center(c) for c in path_cells[1:-1]]
     waypoints = _simplify(pts)
     waypoints.append((lat2, lon2))
     return waypoints
@@ -612,7 +766,12 @@ def find_route_naval(
         path_cells.append(node)
     path_cells.reverse()
 
-    pts = [cell_center(c) for c in path_cells]
+    # Start/goal cells are exempt from the passable check, so their centres can
+    # lie in the wrong domain (e.g. a ship in a narrow bay whose cell centre is
+    # on land) — an unreachable waypoint the terrain guard would pin the unit
+    # against forever. The unit is already at the start and the true destination
+    # is appended, so only intermediate cell centres become waypoints.
+    pts = [cell_center(c) for c in path_cells[1:-1]]
     waypoints = _simplify(pts)
     waypoints.append((lat2, lon2))
     return waypoints

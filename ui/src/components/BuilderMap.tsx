@@ -3,6 +3,7 @@ import maplibregl from 'maplibre-gl';
 import 'maplibre-gl/dist/maplibre-gl.css';
 import { emptyFC, circlePolygon, conePolygon, type RingFeature } from '../lib/geo';
 import { loadSidcImage, sidcForUnit } from '../lib/milsymbol';
+import { addFictionalLandLayers, useFictionalLand } from '../lib/fictionalMap';
 import type { BuilderUnit, Objective, RingToggles, UnitTypeInfo } from '../types';
 import { useSimStore } from '../store/simStore';
 
@@ -174,6 +175,7 @@ interface Props {
   onUnitClick: (id: string) => void;
   onUnitMove: (id: string, lat: number, lon: number) => void;
   flyTo?: FlyTo | null;
+  mapId?: string;   // "earth" (default) or a fictional map id from the theater/scenario
 }
 
 function unitFC(units: BuilderUnit[], overrideId?: string, overrideLat?: number, overrideLon?: number): MapData {
@@ -194,7 +196,7 @@ function unitFC(units: BuilderUnit[], overrideId?: string, overrideLat?: number,
 
 export function BuilderMap({
   units, objectives, unitTypes, rings, selectedUnitId, isPlacing,
-  onMapClick, onUnitClick, onUnitMove, flyTo,
+  onMapClick, onUnitClick, onUnitMove, flyTo, mapId = 'earth',
 }: Props) {
   const containerRef = useRef<HTMLDivElement>(null);
   const mapRef = useRef<maplibregl.Map | null>(null);
@@ -210,11 +212,11 @@ export function BuilderMap({
   objectivesRef.current = objectives;
 
   useEffect(() => {
-    fetch(`${API}/territories`)
+    fetch(`${API}/territories?map=${encodeURIComponent(mapId)}`)
       .then(r => r.json())
       .then(setTerritoriesRaw)
       .catch(() => {/* optional overlay — ignore errors */});
-  }, []);
+  }, [mapId]);
 
   // Stale-closure refs — updated on every render
   const onMapClickRef = useRef(onMapClick);
@@ -250,6 +252,9 @@ export function BuilderMap({
       const src = (id: string) =>
         map.addSource(id, { type: 'geojson', data: md(emptyFC()) });
       const lay = (spec: maplibregl.LayerSpecification) => map.addLayer(spec);
+
+      // Fictional-map land (empty on "earth") — drawn first, under every overlay
+      addFictionalLandLayers(map);
 
       // Territory boundaries — 12nm territorial sea/airspace (air routing) drawn
       // as a narrow, more opaque inner band; 200nm EEZ (naval routing) as a
@@ -406,6 +411,9 @@ export function BuilderMap({
     };
   // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
+
+  // Fictional land for the selected theater (the builder flies via `flyTo` itself)
+  useFictionalLand(mapRef.current, mapReady, mapId, API, false);
 
   // ── flyTo ─────────────────────────────────────────────────────────────────
   useEffect(() => {

@@ -555,6 +555,7 @@
   "infantry_mech": {
     "display_name": "Mechanised Infantry Battalion",
     "unit_class": "ground",
+    "transport_class": "medium",
     "sensor_km": 4,
     "weapon_km": 3,
     "attack_per_tick": 15,
@@ -588,6 +589,7 @@
   "infantry_light": {
     "display_name": "Light Infantry Battalion",
     "unit_class": "ground",
+    "transport_class": "light",
     "sensor_km": 3,
     "weapon_km": 1,
     "attack_per_tick": 10,
@@ -621,6 +623,8 @@
   "vdv_btg": {
     "display_name": "VDV Airborne BTG",
     "unit_class": "ground",
+    "transport_class": "light",
+    "airborne_capable": true,
     "sensor_km": 3,
     "weapon_km": 2,
     "attack_per_tick": 14,
@@ -3073,6 +3077,7 @@
   "cv9040": {
     "display_name": "CV9040 IFV (Sweden, battalion)",
     "unit_class": "ground",
+    "transport_class": "medium",
     "sensor_km": 4,
     "weapon_km": 3,
     "attack_per_tick": 15,
@@ -3181,6 +3186,179 @@
       "dimension": "G",
       "function_id": "UCFH",
       "echelon": "E"
+    }
+  },
+  "c130j_transport": {
+    "display_name": "C-130J Super Hercules (transport flight)",
+    "unit_class": "air",
+    "sensor_km": 20,
+    "weapon_km": 0,
+    "attack_per_tick": 0,
+    "default_hp": 40,
+    "max_speed_kmh": 670,
+    "cruise_speed_kmh": 600,
+    "cruise_fuel_factor": 0.6,
+    "altitude_m": 6000,
+    "rcs": 40.0,
+    "valid_targets": [],
+    "fuel_burn_per_tick": 0.5,
+    "fuel_idle_per_tick": 0.05,
+    "rearm_ticks": 45,
+    "data_link": false,
+    "is_surveillance": false,
+    "transport": {
+      "mode": "air",
+      "capacity": 1,
+      "carries": [
+        "light"
+      ],
+      "load_ticks": 20,
+      "unload_ticks": 10,
+      "paradrop": true
+    },
+    "loadout_presets": {
+      "standard": {
+        "label": "Airlift (unarmed)",
+        "magazines": {}
+      }
+    },
+    "notes": "Lockheed C-130J-30: ~19 t payload, 92 troops / 64 paratroopers per airframe, cruise ~640 km/h. One unit = a transport flight (~8 aircraft) sized to lift one light battalion; can air-land at an airfield or paradrop airborne-capable battalions. Cannot carry mechanised/armoured battalions (vehicle weight). RCS large (~40 m²). Operated by USA, UK, Sweden (Tp 84), Norway, Denmark, Poland.",
+    "air_class": "transport",
+    "nato": {
+      "dimension": "A",
+      "function_id": "MFC",
+      "echelon": "-"
+    }
+  },
+  "il76md_transport": {
+    "display_name": "Il-76MD Candid (transport flight)",
+    "unit_class": "air",
+    "sensor_km": 20,
+    "weapon_km": 0,
+    "attack_per_tick": 0,
+    "default_hp": 45,
+    "max_speed_kmh": 850,
+    "cruise_speed_kmh": 750,
+    "cruise_fuel_factor": 0.6,
+    "altitude_m": 9000,
+    "rcs": 80.0,
+    "valid_targets": [],
+    "fuel_burn_per_tick": 0.6,
+    "fuel_idle_per_tick": 0.05,
+    "rearm_ticks": 45,
+    "data_link": false,
+    "is_surveillance": false,
+    "transport": {
+      "mode": "air",
+      "capacity": 1,
+      "carries": [
+        "light",
+        "medium"
+      ],
+      "load_ticks": 20,
+      "unload_ticks": 10,
+      "paradrop": true
+    },
+    "loadout_presets": {
+      "standard": {
+        "label": "Airlift (unarmed)",
+        "magazines": {}
+      }
+    },
+    "notes": "Ilyushin Il-76MD: ~48 t payload (3× BMD-4M, or 126 paratroopers), cruise ~750 km/h. Backbone of VDV airborne lift. One unit = a transport flight sized to lift one VDV/light or mechanised battalion; air-lands or paradrops airborne-capable battalions. RCS large (~80 m²).",
+    "air_class": "transport",
+    "nato": {
+      "dimension": "A",
+      "function_id": "MFC",
+      "echelon": "-"
+    }
+  },
+  "lpd_rotterdam": {
+    "display_name": "Rotterdam-class LPD (Netherlands)",
+    "unit_class": "naval",
+    "sensor_km": 60,
+    "weapon_km": 0,
+    "attack_per_tick": 0,
+    "default_hp": 180,
+    "max_speed_kmh": 35,
+    "cruise_speed_kmh": 28,
+    "cruise_fuel_factor": 0.6,
+    "altitude_m": 30,
+    "rcs": 9000.0,
+    "valid_targets": [],
+    "fuel_burn_per_tick": 0.02,
+    "fuel_idle_per_tick": 0.004,
+    "rearm_ticks": 180,
+    "data_link": true,
+    "is_surveillance": false,
+    "transport": {
+      "mode": "naval",
+      "capacity": 1,
+      "carries": [
+        "light",
+        "medium",
+        "heavy"
+      ],
+      "load_ticks": 30,
+      "unload_ticks": 30,
+      "paradrop": false
+    },
+    "loadout_presets": {
+      "standard": {
+        "label": "Amphibious lift (self-defence only)",
+        "magazines": {}
+      }
+    },
+    "notes": "HNLMS Rotterdam (L800): 12,750 t, 19 kn, well deck + flight deck; ~611 marines plus up to 170 APCs or 33 MBTs, landed by LCU/LCVP and helicopters. ~6,000 nm range (low fuel burn vs. combatants). One unit lifts one battalion of any weight. Goalkeeper CIWS not modelled (no missile defence). Very large RCS. Needs escort.",
+    "naval_class": "amphibious",
+    "nato": {
+      "dimension": "S",
+      "function_id": "CALS",
+      "echelon": "-"
+    }
+  },
+  "ropucha_lst": {
+    "display_name": "Ropucha-class LST (Project 775, Russia)",
+    "unit_class": "naval",
+    "sensor_km": 40,
+    "weapon_km": 0,
+    "attack_per_tick": 0,
+    "default_hp": 120,
+    "max_speed_kmh": 33,
+    "cruise_speed_kmh": 27,
+    "cruise_fuel_factor": 0.6,
+    "altitude_m": 25,
+    "rcs": 4000.0,
+    "valid_targets": [],
+    "fuel_burn_per_tick": 0.02,
+    "fuel_idle_per_tick": 0.004,
+    "rearm_ticks": 180,
+    "data_link": false,
+    "is_surveillance": false,
+    "transport": {
+      "mode": "naval",
+      "capacity": 1,
+      "carries": [
+        "light",
+        "medium",
+        "heavy"
+      ],
+      "load_ticks": 30,
+      "unload_ticks": 20,
+      "paradrop": false
+    },
+    "loadout_presets": {
+      "standard": {
+        "label": "Amphibious lift (self-defence only)",
+        "magazines": {}
+      }
+    },
+    "notes": "Project 775 large landing ship: 4,080 t, 18 kn, bow/stern ramps for direct beach landing; 10 MBTs + 340 troops. Baltic Fleet operates several (e.g. Kaliningrad, Minsk). ~3,500 nm range at 16 kn (low fuel burn). One unit lifts one battalion of any weight; unloads faster than an LPD (beaches directly). 57 mm guns not modelled. Needs escort.",
+    "naval_class": "amphibious",
+    "nato": {
+      "dimension": "S",
+      "function_id": "CALS",
+      "echelon": "-"
     }
   },
   "weapon_library": {

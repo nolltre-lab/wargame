@@ -103,6 +103,18 @@ function formatEvent(e: CombatEvent): { text: string; color: string } {
       color,
     };
   }
+  if (e.type === 'lift_assigned' || e.type === 'embarked' || e.type === 'troops_landed' || e.type === 'lost_in_transit') {
+    const side = e.side ?? 'unknown';
+    const color = side in SIDE_COLOR ? SIDE_COLOR[side as 'blue' | 'red'] : '#aaa';
+    const how = e.method === 'paradrop' ? 'PARADROP' : e.method === 'airland' ? 'AIR-LANDED'
+      : e.method === 'beach' ? 'LANDED' : e.method === 'diverted' ? 'OFFLOADED (diverted)' : 'LANDED';
+    const text =
+      e.type === 'lift_assigned' ? `⇢ ${e.unit_name} → lifting ${e.target_name} to ${e.objective ?? '?'}`
+      : e.type === 'embarked' ? `⇡ ${e.target_name} EMBARKED on ${e.unit_name}`
+      : e.type === 'troops_landed' ? `⇣ ${e.target_name} ${how}${e.objective ? ` near ${e.objective}` : ''}`
+      : `✕ ${e.unit_name} LOST aboard ${e.target_name}`;
+    return { text: `${text} (T+${e.tick ?? '?'})`, color };
+  }
   if (e.type === 'coalition_change') {
     const to = e.to_coalition ?? null;
     const color = to ? SIDE_COLOR[to] : '#aaa';

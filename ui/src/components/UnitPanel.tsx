@@ -13,6 +13,14 @@ const MISSION_LABELS: Record<MissionType, string> = {
   intercept:   'INTERCEPT',
   rtb:         'RTB / REARM',
   escort:      'ESCORT (unit)',
+  lift:        'TROOP LIFT',
+};
+
+const LIFT_PHASE_LABELS: Record<string, string> = {
+  to_pickup: 'TO PICKUP', loading: 'LOADING', to_drop: 'EN ROUTE TO DROP', unloading: 'UNLOADING',
+};
+const LIFT_METHOD_LABELS: Record<string, string> = {
+  beach: 'amphibious landing', airland: 'air-landing', paradrop: 'paradrop',
 };
 
 const STATUS_LABELS = {
@@ -68,7 +76,7 @@ export function UnitPanel({ onSend }: UnitPanelProps) {
 
   // Units on same side eligible as escort targets (not self, not destroyed)
   const escortCandidates = unit
-    ? allUnits.filter(u => u.side === unit.side && u.id !== unit.id && !u.destroyed)
+    ? allUnits.filter(u => u.side === unit.side && u.id !== unit.id && !u.destroyed && !u.embarked_on)
     : [];
 
   const formatTime = (iso: string) => {
@@ -178,6 +186,23 @@ export function UnitPanel({ onSend }: UnitPanelProps) {
             )}
             {unit.destroyed && <span style={{ color: '#cc3322', marginLeft: 8 }}>DESTROYED</span>}
           </div>
+
+          {/* Troop transport status */}
+          {unit.embarked_on && (
+            <div style={{ color: '#ddaa44', fontSize: 11, marginBottom: 6 }}>
+              EMBARKED ON {allUnits.find(u => u.id === unit.embarked_on)?.name ?? unit.embarked_on}
+            </div>
+          )}
+          {!unit.embarked_on && unit.lift_id && (
+            <div style={{ color: '#6a8aaa', fontSize: 11, marginBottom: 6 }}>
+              AWAITING LIFT · {allUnits.find(u => u.id === unit.lift_id)?.name ?? unit.lift_id}
+            </div>
+          )}
+          {unit.cargo && unit.cargo.length > 0 && (
+            <div style={{ color: '#ddaa44', fontSize: 11, marginBottom: 6 }}>
+              CARGO: {unit.cargo.map(id => allUnits.find(u => u.id === id)?.name ?? id).join(', ')}
+            </div>
+          )}
 
           {!unit.destroyed && (
             <>
@@ -346,6 +371,17 @@ export function UnitPanel({ onSend }: UnitPanelProps) {
                     {unit.mission.patrol_lat.toFixed(3)}° {unit.mission.patrol_lon?.toFixed(3)}°
                   </div>
                 )}
+                {unit.mission.type === 'lift' && (
+                  <div style={{ fontSize: 10, color: '#6a8aaa', marginTop: 2 }}>
+                    {allUnits.find(u => u.id === unit.mission!.target_unit_id)?.name ?? unit.mission.target_unit_id}
+                    {unit.mission.objective_id && <> → {getObjective(unit.mission.objective_id)?.name ?? unit.mission.objective_id}</>}
+                    <br />
+                    {LIFT_PHASE_LABELS[unit.mission.lift_phase ?? ''] ?? ''}
+                    {unit.mission.lift_method && ` · ${LIFT_METHOD_LABELS[unit.mission.lift_method] ?? unit.mission.lift_method}`}
+                    {(unit.mission.lift_phase === 'loading' || unit.mission.lift_phase === 'unloading') && unit.mission.lift_ticks_left
+                      ? ` · ${unit.mission.lift_ticks_left} min` : ''}
+                  </div>
+                )}
                 {unit.mission.type === 'escort' && unit.mission.target_unit_id && (
                   <span style={{ color: '#c8d8f0' }}>
                     {' → '}{allUnits.find(u => u.id === unit.mission!.target_unit_id)?.name ?? unit.mission.target_unit_id}
@@ -372,7 +408,7 @@ export function UnitPanel({ onSend }: UnitPanelProps) {
                 style={selectStyle}
               >
                 {(Object.keys(MISSION_LABELS) as MissionType[])
-                  .filter(t => t !== 'rtb')
+                  .filter(t => t !== 'rtb' && t !== 'lift')
                   .map((t) => (
                     <option key={t} value={t}>{MISSION_LABELS[t]}</option>
                   ))}

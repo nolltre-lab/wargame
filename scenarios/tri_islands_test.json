@@ -1,0 +1,431 @@
+{
+  "name": "Tri-Islands \u2014 Contained Test",
+  "map": "tri_islands",
+  "start_time": "2030-06-01T04:00:00Z",
+  "tick_duration_seconds": 60,
+  "coalitions": {
+    "blue": [
+      "aurelia"
+    ],
+    "red": [
+      "borvia"
+    ]
+  },
+  "objectives": [
+    {
+      "id": "aur_capital",
+      "name": "Aurelis",
+      "lat": -33.059,
+      "lon": -124.0012,
+      "type": "city",
+      "controlling_side": null,
+      "country": "aurelia"
+    },
+    {
+      "id": "aur_port",
+      "name": "Aurelis Naval Base",
+      "lat": -33.2902,
+      "lon": -124.1744,
+      "type": "port",
+      "controlling_side": null,
+      "country": "aurelia"
+    },
+    {
+      "id": "aur_ab_main",
+      "name": "Westmark AB",
+      "lat": -33.1256,
+      "lon": -125.7043,
+      "type": "airfield",
+      "controlling_side": null,
+      "country": "aurelia"
+    },
+    {
+      "id": "aur_ab_north",
+      "name": "Northcape AB",
+      "lat": -32.741,
+      "lon": -125.053,
+      "type": "airfield",
+      "controlling_side": null,
+      "country": "aurelia"
+    },
+    {
+      "id": "aur_army",
+      "name": "Fort Cassel",
+      "lat": -33.4851,
+      "lon": -125.2601,
+      "type": "base",
+      "controlling_side": null,
+      "country": "aurelia"
+    },
+    {
+      "id": "bor_capital",
+      "name": "Borvograd",
+      "lat": -34.5635,
+      "lon": -121.0711,
+      "type": "city",
+      "controlling_side": null,
+      "country": "borvia"
+    },
+    {
+      "id": "bor_port",
+      "name": "Borvograd Naval Base",
+      "lat": -34.7235,
+      "lon": -120.8673,
+      "type": "port",
+      "controlling_side": null,
+      "country": "borvia"
+    },
+    {
+      "id": "bor_ab_main",
+      "name": "Kazar AB",
+      "lat": -34.5031,
+      "lon": -119.132,
+      "type": "airfield",
+      "controlling_side": null,
+      "country": "borvia"
+    },
+    {
+      "id": "bor_ab_south",
+      "name": "Sudovo AB",
+      "lat": -34.9759,
+      "lon": -119.84,
+      "type": "airfield",
+      "controlling_side": null,
+      "country": "borvia"
+    },
+    {
+      "id": "bor_army",
+      "name": "Krasny Base",
+      "lat": -34.3375,
+      "lon": -119.8562,
+      "type": "base",
+      "controlling_side": null,
+      "country": "borvia"
+    },
+    {
+      "id": "cal_city",
+      "name": "Calder Town",
+      "lat": -31.4381,
+      "lon": -123.0441,
+      "type": "city",
+      "controlling_side": null,
+      "country": "calder"
+    },
+    {
+      "id": "cal_port",
+      "name": "Calder Harbour",
+      "lat": -31.5785,
+      "lon": -122.926,
+      "type": "port",
+      "controlling_side": null,
+      "country": "calder"
+    },
+    {
+      "id": "cal_ab",
+      "name": "Calder Field",
+      "lat": -31.2205,
+      "lon": -122.4388,
+      "type": "airfield",
+      "controlling_side": null,
+      "country": "calder"
+    },
+    {
+      "id": "strait_south",
+      "name": "Southern Passage",
+      "lat": -33.867,
+      "lon": -122.6592,
+      "type": "maritime",
+      "controlling_side": null,
+      "country": null
+    },
+    {
+      "id": "strait_north",
+      "name": "Calder Strait",
+      "lat": -32.6333,
+      "lon": -122.5333,
+      "type": "maritime",
+      "controlling_side": null,
+      "country": null
+    }
+  ],
+  "units": [
+    {
+      "id": "aur_jas39e_1",
+      "name": "1 Sqn JAS-39E",
+      "nation": "aurelia",
+      "side": "blue",
+      "unit_class": "air",
+      "unit_type": "jas39e",
+      "lat": -33.1256,
+      "lon": -125.7043,
+      "airborne": true,
+      "home_base_lat": -33.1256,
+      "home_base_lon": -125.7043
+    },
+    {
+      "id": "aur_f16_1",
+      "name": "2 Sqn F-16C",
+      "nation": "aurelia",
+      "side": "blue",
+      "unit_class": "air",
+      "unit_type": "f16c",
+      "lat": -32.741,
+      "lon": -125.053,
+      "airborne": true,
+      "home_base_lat": -32.741,
+      "home_base_lon": -125.053
+    },
+    {
+      "id": "aur_patriot_1",
+      "name": "1 Patriot Bn",
+      "nation": "aurelia",
+      "side": "blue",
+      "unit_class": "ground",
+      "unit_type": "patriot_pac3",
+      "lat": -33.139,
+      "lon": -124.1012,
+      "airborne": true
+    },
+    {
+      "id": "aur_visby_1",
+      "name": "HSwMS-class Corvette",
+      "nation": "aurelia",
+      "side": "blue",
+      "unit_class": "naval",
+      "unit_type": "visby_corvette",
+      "lat": -33.3029,
+      "lon": -124.0303,
+      "airborne": true,
+      "home_base_lat": -33.2902,
+      "home_base_lon": -124.1744
+    },
+    {
+      "id": "aur_armor_1",
+      "name": "1 Armd Bn (Leopard 2A7)",
+      "nation": "aurelia",
+      "side": "blue",
+      "unit_class": "ground",
+      "unit_type": "leopard2a7",
+      "lat": -33.4851,
+      "lon": -125.2601,
+      "airborne": true
+    },
+    {
+      "id": "aur_inf_1",
+      "name": "3 Inf Bn",
+      "nation": "aurelia",
+      "side": "blue",
+      "unit_class": "ground",
+      "unit_type": "infantry_light",
+      "lat": -33.059,
+      "lon": -124.1212,
+      "airborne": true
+    },
+    {
+      "id": "aur_marines_1",
+      "name": "1 Marine Bn",
+      "nation": "aurelia",
+      "side": "blue",
+      "unit_class": "ground",
+      "unit_type": "infantry_light",
+      "lat": -33.2402,
+      "lon": -124.3244,
+      "airborne": true
+    },
+    {
+      "id": "aur_lpd_1",
+      "name": "Amphibious Group (LPD)",
+      "nation": "aurelia",
+      "side": "blue",
+      "unit_class": "naval",
+      "unit_type": "lpd_rotterdam",
+      "lat": -33.2991,
+      "lon": -124.073,
+      "airborne": true,
+      "home_base_lat": -33.2902,
+      "home_base_lon": -124.1744
+    },
+    {
+      "id": "aur_c130_1",
+      "name": "Airlift Flight (C-130J)",
+      "nation": "aurelia",
+      "side": "blue",
+      "unit_class": "air",
+      "unit_type": "c130j_transport",
+      "lat": -33.1256,
+      "lon": -125.7043,
+      "airborne": false,
+      "home_base_lat": -33.1256,
+      "home_base_lon": -125.7043
+    },
+    {
+      "id": "bor_su35_1",
+      "name": "1 GIAP (Su-35S)",
+      "nation": "borvia",
+      "side": "red",
+      "unit_class": "air",
+      "unit_type": "su35s",
+      "lat": -34.5031,
+      "lon": -119.132,
+      "airborne": true,
+      "home_base_lat": -34.5031,
+      "home_base_lon": -119.132
+    },
+    {
+      "id": "bor_mig29_1",
+      "name": "2 IAP (MiG-29S)",
+      "nation": "borvia",
+      "side": "red",
+      "unit_class": "air",
+      "unit_type": "mig29s",
+      "lat": -34.9759,
+      "lon": -119.84,
+      "airborne": true,
+      "home_base_lat": -34.9759,
+      "home_base_lon": -119.84
+    },
+    {
+      "id": "bor_s400_1",
+      "name": "S-400 Bty",
+      "nation": "borvia",
+      "side": "red",
+      "unit_class": "ground",
+      "unit_type": "s400_battery",
+      "lat": -34.4835,
+      "lon": -120.9711,
+      "airborne": true
+    },
+    {
+      "id": "bor_karakurt_1",
+      "name": "Karakurt Corvette",
+      "nation": "borvia",
+      "side": "red",
+      "unit_class": "naval",
+      "unit_type": "karakurt_corvette",
+      "lat": -34.7403,
+      "lon": -121.0132,
+      "airborne": true,
+      "home_base_lat": -34.7235,
+      "home_base_lon": -120.8673
+    },
+    {
+      "id": "bor_armor_1",
+      "name": "1 Tank Bn (T-72B3)",
+      "nation": "borvia",
+      "side": "red",
+      "unit_class": "ground",
+      "unit_type": "t72b3",
+      "lat": -34.3375,
+      "lon": -119.8562,
+      "airborne": true
+    },
+    {
+      "id": "bor_inf_1",
+      "name": "4 Mot Rifle Bn",
+      "nation": "borvia",
+      "side": "red",
+      "unit_class": "ground",
+      "unit_type": "infantry_mech",
+      "lat": -34.5635,
+      "lon": -120.9511,
+      "airborne": true
+    },
+    {
+      "id": "bor_vdv_1",
+      "name": "1 VDV BTG",
+      "nation": "borvia",
+      "side": "red",
+      "unit_class": "ground",
+      "unit_type": "vdv_btg",
+      "lat": -34.4631,
+      "lon": -119.072,
+      "airborne": true
+    },
+    {
+      "id": "bor_lst_1",
+      "name": "Landing Group (Ropucha LST)",
+      "nation": "borvia",
+      "side": "red",
+      "unit_class": "naval",
+      "unit_type": "ropucha_lst",
+      "lat": -34.7353,
+      "lon": -120.97,
+      "airborne": true,
+      "home_base_lat": -34.7235,
+      "home_base_lon": -120.8673
+    },
+    {
+      "id": "bor_il76_1",
+      "name": "Airlift Flight (Il-76MD)",
+      "nation": "borvia",
+      "side": "red",
+      "unit_class": "air",
+      "unit_type": "il76md_transport",
+      "lat": -34.5031,
+      "lon": -119.132,
+      "airborne": false,
+      "home_base_lat": -34.5031,
+      "home_base_lon": -119.132
+    }
+  ],
+  "goals": {
+    "aurelia": [
+      {
+        "type": "hold",
+        "objective_id": "aur_capital",
+        "priority": 1,
+        "ground_count": 1,
+        "air_count": 1
+      },
+      {
+        "type": "patrol",
+        "objective_id": "strait_south",
+        "priority": 2,
+        "air_count": 1,
+        "naval_count": 1
+      },
+      {
+        "type": "hold",
+        "objective_id": "aur_ab_main",
+        "priority": 3,
+        "ground_count": 1,
+        "air_count": 0
+      },
+      {
+        "type": "capture",
+        "objective_id": "bor_ab_south",
+        "priority": 4,
+        "ground_count": 1,
+        "air_count": 0
+      }
+    ],
+    "borvia": [
+      {
+        "type": "strike",
+        "objective_id": "aur_port",
+        "priority": 1,
+        "air_count": 1,
+        "naval_count": 1
+      },
+      {
+        "type": "intercept",
+        "priority": 2,
+        "air_count": 1
+      },
+      {
+        "type": "hold",
+        "objective_id": "bor_capital",
+        "priority": 3,
+        "ground_count": 1,
+        "air_count": 0
+      },
+      {
+        "type": "capture",
+        "objective_id": "aur_ab_north",
+        "priority": 4,
+        "ground_count": 1,
+        "air_count": 0
+      }
+    ]
+  }
+}

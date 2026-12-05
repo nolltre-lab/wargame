@@ -22,6 +22,7 @@ class MissionType(str, Enum):
     INTERCEPT = "intercept"
     RTB = "rtb"
     ESCORT = "escort"
+    LIFT = "lift"            # transport carries a ground battalion across water (engine/transport.py)
 
 
 class MissionStatus(str, Enum):
@@ -35,6 +36,18 @@ class Mission(BaseModel):
     patrol_lat: Optional[float] = None    # area_patrol center
     patrol_lon: Optional[float] = None
     target_unit_id: Optional[str] = None  # escort target unit id
+    # LIFT missions (transport units) — see engine/transport.py
+    lift_phase: Optional[str] = None      # to_pickup | loading | to_drop | unloading
+    lift_method: Optional[str] = None     # beach | airland | paradrop
+    pickup_lat: Optional[float] = None    # where the transport waits to load
+    pickup_lon: Optional[float] = None
+    embark_lat: Optional[float] = None    # where the battalion goes to board (land)
+    embark_lon: Optional[float] = None
+    drop_lat: Optional[float] = None      # where the transport goes to unload
+    drop_lon: Optional[float] = None
+    land_lat: Optional[float] = None      # where the battalion comes ashore / lands
+    land_lon: Optional[float] = None
+    lift_ticks_left: int = 0
     goal_owner: Optional[str] = None      # who the commander assigned this for: nation id, coalition ("blue"/"red"), or None (scenario/AI-reactive)
     status: MissionStatus = MissionStatus.EN_ROUTE
 
@@ -88,3 +101,7 @@ class Unit(BaseModel):
     # Air formations: equals hp/max_hp (fewer aircraft remaining).
     # Naval/Ground: stays at 1.0 until a class-specific HP threshold, then degrades.
     damage_state: float = 1.0
+    # Transport (engine/transport.py)
+    cargo: List[str] = Field(default_factory=list)  # transports: ids of embarked battalions
+    lift_id: Optional[str] = None                    # ground: transport assigned to carry this unit
+    embarked_on: Optional[str] = None                # ground: transport currently carrying this unit (off-map)

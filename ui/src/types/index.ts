@@ -1,6 +1,6 @@
 export type Side = 'blue' | 'red';
 export type UnitClass = 'air' | 'ground' | 'naval';
-export type MissionType = 'secure' | 'defend' | 'patrol' | 'area_patrol' | 'intercept' | 'rtb' | 'escort';
+export type MissionType = 'secure' | 'defend' | 'patrol' | 'area_patrol' | 'intercept' | 'rtb' | 'escort' | 'lift';
 export type MissionStatus = 'en_route' | 'on_station';
 export type ObjectiveType = 'airfield' | 'port' | 'city' | 'bridge' | 'maritime' | 'base';
 
@@ -11,6 +11,10 @@ export interface Mission {
   patrol_lon: number | null;
   target_unit_id: string | null;
   status: MissionStatus;
+  // lift missions (transports)
+  lift_phase?: 'to_pickup' | 'loading' | 'to_drop' | 'unloading' | null;
+  lift_method?: 'beach' | 'airland' | 'paradrop' | null;
+  lift_ticks_left?: number;
 }
 
 export interface Nation {
@@ -64,6 +68,10 @@ export interface Unit {
   emcon: boolean;
   domain: string;   // "air" | "ground" | "sea_surface" | "subsurface"
   damage_state: number;  // [0.0, 1.0]: 1.0 = undamaged; drives speed, sensor range, radar loss
+  // Troop transport
+  cargo: string[];             // transports: ids of embarked battalions
+  lift_id: string | null;      // ground: transport assigned to carry it
+  embarked_on: string | null;  // ground: transport currently carrying it (hidden from the map)
 }
 
 export interface Objective {
@@ -123,12 +131,15 @@ export interface SimMissile {
 }
 
 export interface CombatEvent {
+  // troop-lift fields
+  method?: string;
   // coalition_change fields
   nation?: string;
   from_coalition?: Side | null;
   to_coalition?: Side | null;
   units_switched?: number;
-  type: 'engagement' | 'destroyed' | 'captured' | 'out_of_ammo' | 'low_fuel' | 'rtb_complete' | 'partial_rearm' | 'bingo_fuel' | 'winchester' | 'commander_assign' | 'missile_intercept' | 'sensor_loss' | 'coalition_change';
+  type: 'engagement' | 'destroyed' | 'captured' | 'out_of_ammo' | 'low_fuel' | 'rtb_complete' | 'partial_rearm' | 'bingo_fuel' | 'winchester' | 'commander_assign' | 'missile_intercept' | 'sensor_loss' | 'coalition_change'
+    | 'lift_assigned' | 'embarked' | 'troops_landed' | 'lost_in_transit';
   attacker_id?: string;
   attacker_name?: string;
   target_id?: string;
@@ -180,6 +191,7 @@ export interface SimState {
   blue_detected_missiles: string[];
   red_detected_missiles: string[];
   tick_duration_s: number;
+  map: string;   // "earth" or a fictional map id (e.g. "tri_islands")
   speed_multiplier: number;
 }
 
@@ -225,6 +237,7 @@ export interface TheaterInfo {
   name: string;
   description: string;
   default_coalitions?: Coalitions;
+  map?: string;   // "earth" (default) or a fictional map id
 }
 
 export interface BuilderMission {

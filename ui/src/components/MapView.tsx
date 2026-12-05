@@ -8,6 +8,7 @@ import {
   emptyFC, type RingFeature, type LineFeature,
 } from '../lib/geo';
 import { loadSidcImage, sidcForUnit } from '../lib/milsymbol';
+import { addFictionalLandLayers, useFictionalLand } from '../lib/fictionalMap';
 
 const MAP_STYLE = 'https://demotiles.maplibre.org/style.json';
 const INITIAL_CENTER: [number, number] = [26.5, 58.8];
@@ -298,24 +299,30 @@ export function MapView({ rings }: MapViewProps) {
   const selectUnit = useSimStore(s => s.selectUnit);
   const selectedMissileId = useSimStore(s => s.selectedMissileId);
   const selectMissile = useSimStore(s => s.selectMissile);
+  const mapId = useSimStore(s => s.map);
   // Keep objectives ref current so popup click handler reads fresh controlling_side
   objectivesRef.current = objectives;
 
 
-  // Fetch territory polygons once (cached by browser)
+  // Fetch territory polygons for the current map (refetched when the map changes)
   useEffect(() => {
-    fetch(`${API}/territories`)
+    fetch(`${API}/territories?map=${encodeURIComponent(mapId)}`)
       .then(r => r.json())
       .then(setTerritoriesRaw)
       .catch(() => {/* optional overlay — ignore errors */});
-  }, []);
+  }, [mapId]);
+
+  // Fictional land polygons; fly there when the loaded scenario's map changes
+  useFictionalLand(mapRef.current, mapReady, mapId, API, true);
 
   // Apply fog-of-war perspective filter for units
   const units = useMemo(() => {
-    if (perspective === 'god') return allUnits;
+    // Battalions aboard a transport are off the map (shown in the transport's panel)
+    const onMap = allUnits.filter(u => !u.embarked_on);
+    if (perspective === 'god') return onMap;
     const mySide = perspective;
     const detectedSet = new Set(perspective === 'blue' ? blueDetected : redDetected);
-    return allUnits.filter(u => u.side === mySide || detectedSet.has(u.id));
+    return onMap.filter(u => u.side === mySide || detectedSet.has(u.id));
   }, [allUnits, perspective, blueDetected, redDetected]);
 
   // Apply fog-of-war perspective filter for missiles
@@ -344,6 +351,9 @@ export function MapView({ rings }: MapViewProps) {
       const src = (id: string) =>
         map.addSource(id, { type: 'geojson', data: md(emptyFC()) });
       const lay = (spec: maplibregl.LayerSpecification) => map.addLayer(spec);
+
+      // Fictional-map land (empty on "earth") — drawn first, under every overlay
+      addFictionalLandLayers(map);
 
       // Territory boundaries — 12nm territorial sea/airspace (air routing) drawn
       // as a narrow, more opaque inner band; 200nm EEZ (naval routing) as a

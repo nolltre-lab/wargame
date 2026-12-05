@@ -61,6 +61,8 @@ export function ScenarioBuilder({ onExit }: Props) {
   const [scenarioName, setScenarioName] = useState('my_scenario');
   const [saveStatus, setSaveStatus] = useState<'idle' | 'saving' | 'saved' | 'error'>('idle');
   const [flyTo, setFlyTo] = useState<{ center: [number, number]; zoom: number } | null>(null);
+  // "earth" or a fictional map id — comes from the theater or loaded scenario, saved with the scenario
+  const [mapId, setMapId] = useState<string>('earth');
   const [rings, setRings] = useState({ sensor: false, airWeapon: false, surfaceWeapon: false, territory: false });
   const toggleRing = (k: keyof typeof rings) => setRings(r => ({ ...r, [k]: !r[k] }));
   const [coalitions, setCoalitions] = useState<Record<string, 'blue' | 'red' | null>>({});
@@ -150,6 +152,13 @@ export function ScenarioBuilder({ onExit }: Props) {
       (savedCo.red ?? []).forEach((c: string) => { restoredCoalitions[c] = 'red'; });
       setCoalitions(restoredCoalitions);
       setScenarioName(filename.replace(/\.json$/, ''));
+      const loadedMap: string = data.map ?? 'earth';
+      setMapId(loadedMap);
+      if (loadedMap !== 'earth') {
+        // Fictional maps live far from the default view — fly there
+        const doc = await fetch(`${API}/maps/${encodeURIComponent(loadedMap)}`).then(r => r.json());
+        if (doc.center && doc.zoom) setFlyTo({ center: doc.center as [number, number], zoom: doc.zoom });
+      }
       setSelectedId(null);
       setPlacingType(null);
     } catch (e) {
@@ -176,6 +185,7 @@ export function ScenarioBuilder({ onExit }: Props) {
       setSelectedId(null);
       setPlacingType(null);
       setScenarioName(`${id}_scenario`);
+      setMapId(data.map ?? 'earth');
       if (data.center && data.zoom) {
         setFlyTo({ center: data.center as [number, number], zoom: data.zoom });
       }
@@ -274,6 +284,7 @@ export function ScenarioBuilder({ onExit }: Props) {
       name: scenarioName,
       start_time: '2024-06-15T04:00:00Z',
       tick_duration_seconds: 60,
+      ...(mapId !== 'earth' ? { map: mapId } : {}),
       coalitions: {
         blue: Object.entries(coalitions).filter(([, v]) => v === 'blue').map(([k]) => k),
         red:  Object.entries(coalitions).filter(([, v]) => v === 'red').map(([k]) => k),
@@ -320,7 +331,7 @@ export function ScenarioBuilder({ onExit }: Props) {
       setSaveStatus('error');
       setTimeout(() => setSaveStatus('idle'), 3000);
     }
-  }, [scenarioName, placedUnits, objectives, coalitions]);
+  }, [scenarioName, placedUnits, objectives, coalitions, mapId]);
 
   // ── Load in sim ───────────────────────────────────────────────────────────
   const loadInSim = useCallback(async () => {
@@ -656,6 +667,7 @@ export function ScenarioBuilder({ onExit }: Props) {
             onUnitClick={handleUnitClick}
             onUnitMove={handleUnitMove}
             flyTo={flyTo}
+            mapId={mapId}
           />
 
           {/* Range ring toggles — same style as sim toolbar */}

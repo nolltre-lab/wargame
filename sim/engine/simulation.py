@@ -18,6 +18,8 @@ from .combat import (
 from .fire_control import FireContext
 from .commander import Commander, SideGoal
 from .nation import NationRegistry
+from .relations import RelationsModel
+from . import transport
 from . import terrain
 
 
@@ -26,6 +28,9 @@ class SimulationEngine:
         self.units: Dict[str, Unit] = {}
         self.objectives: Dict[str, Objective] = {}
         self.missiles: Dict[str, Missile] = {}
+        # Ground battalions aboard a transport (engine/transport.py). Kept out of
+        # self.units so combat, detection and capture ignore them while in transit.
+        self.embarked: Dict[str, Unit] = {}
         self.sim_time: datetime = datetime.utcnow()
         self.tick_duration: float = 60.0
         self.speed_multiplier: float = 1.0
@@ -44,6 +49,9 @@ class SimulationEngine:
         # Nations and their coalition membership (Shared Foundation). unit.side
         # is derived from this; change sides only via set_nation_coalition().
         self.nations = NationRegistry()
+        # Directed opinions + public reputations between nations (data only;
+        # dynamics are Track B / Integration). Seeded at scenario load.
+        self.relations = RelationsModel()
         # Goals keyed by owner: a coalition ("blue"/"red") for coalition-wide
         # goals, or a nation id. Each coalition commander gets the merged view
         # (own goals + member nations' goals) via _refresh_commander_goals().
@@ -56,6 +64,9 @@ class SimulationEngine:
 
     def load_scenario(self, path: str) -> None:
         data = json.loads(Path(path).read_text())
+        # Map first: everything below (terrain snapping, nation registry,
+        # neutral routing) queries the land/country model. Missing = real Earth.
+        terrain.set_map(data.get("map"))
         self.sim_time = datetime.fromisoformat(data["start_time"].replace("Z", "+00:00"))
         self.tick_duration = float(data.get("tick_duration_seconds", 60.0))
         self.objectives = {o["id"]: Objective(**o) for o in data.get("objectives", [])}
@@ -157,6 +168,7 @@ class SimulationEngine:
 
             units[unit.id] = unit
         self.units = units
+        self.embarked = {}
 
         # Apply coalition assignments: objectives whose controlling_side is still
         # null get a side from the scenario's coalitions map (country → side).
@@ -176,6 +188,16 @@ class SimulationEngine:
         # entirely (Belarus, Germany, Denmark, Norway in the Baltic theater data)
         # are real neutral territory that air/naval routing steers around.
         self.neutral_countries = self.nations.neutral()
+
+        # Relations: seeded from coalitions as they stand at load (allies
+        # friendly, opposing coalitions hostile, neutrals indifferent), then
+        # optional scenario overrides `relations` {a: {b: opinion}} (directed)
+        # and `reputations` {nation: {kind: value}}.
+        self.relations.seed(
+            {n.id: n.coalition for n in self.nations.nations.values()},
+            data.get("relations"),
+            data.get("reputations"),
+        )
 
         # Load side goals and initialise commanders
         # Keys of `goals` are coalitions (coalition-wide goals) or nation ids.
@@ -264,7 +286,8 @@ class SimulationEngine:
         old = nat.coalition
         if old == coalition:
             return []
-        living = [u for u in self.units.values() if u.nation == nat.id and not u.destroyed]
+        living = [u for u in list(self.units.values()) + list(self.embarked.values())
+                  if u.nation == nat.id and not u.destroyed]
         if coalition is None and living:
             raise ValueError(f"{nat.id} has {len(living)} active units; cannot go neutral")
 
@@ -385,6 +408,13 @@ class SimulationEngine:
             if not m.intercepted:
                 under_fire.setdefault(m.target_id, []).append(m.firer_id)
 
+        # Troop lifts first: assigns transports and sets their (and their
+        # battalions') waypoints; mission AI then leaves those units alone.
+        lift_events = transport.update(self)
+        for e in lift_events:
+            e["tick"] = self.tick_count
+        self._recent_events.extend(lift_events)
+
         mission_events = resolve_missions(
             self.units, self.objectives, under_fire, self.tick_count,
             self.neutral_countries,
@@ -396,7 +426,8 @@ class SimulationEngine:
         # Commander AI: re-evaluate goals and assign missions to available units
         self._refresh_commander_goals()
         for commander in self.commanders.values():
-            cmd_events = commander.evaluate(self.units, self.objectives, self.tick_count)
+            # Embarked battalions are included so goals they're in transit for count as served
+            cmd_events = commander.evaluate({**self.units, **self.embarked}, self.objectives, self.tick_count)
             for e in cmd_events:
                 e["tick"] = self.tick_count
             self._recent_events.extend(cmd_events)
@@ -1035,7 +1066,9 @@ class SimulationEngine:
 
     def get_state(self) -> Dict[str, Any]:
         unit_states = []
-        for u in self.units.values():
+        # Embarked battalions are broadcast too (embarked_on set, positioned with
+        # their transport) so the UI can list cargo; the map hides them.
+        for u in list(self.units.values()) + list(self.embarked.values()):
             d = u.model_dump()
             d["sensor_km"] = sensor_range(u)
             d["weapon_km"] = weapon_range(u)
@@ -1068,6 +1101,7 @@ class SimulationEngine:
             "events": self._recent_events,
             "blue_detected": list(self._detection_picture["blue"]),
             "red_detected": list(self._detection_picture["red"]),
+            "map": terrain.current_map,
             "nations": self.nations.to_state(),
             "goals": {
                 side: [g.to_dict() for g in self.goals_for_coalition(side)]

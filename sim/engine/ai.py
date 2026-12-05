@@ -960,6 +960,13 @@ def resolve_missions(
             obj = objectives.get(m.objective_id or "")
             if obj is None:
                 continue
+            # Objective across water: engine/transport.py moves this battalion
+            # (to its embark point, then by sea/air). Never route it over water.
+            if (unit.unit_class == UnitClass.GROUND
+                    and not terrain.same_landmass(unit.lat, unit.lon, obj.lat, obj.lon)):
+                if not unit.lift_id:
+                    unit.waypoints, unit.speed = [], 0.0
+                continue
             dist = haversine(unit.lat, unit.lon, obj.lat, obj.lon)
             radius = ON_STATION_RADIUS_KM[unit.unit_class.value]
 

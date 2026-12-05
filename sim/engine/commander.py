@@ -8,6 +8,8 @@ from .objective import Objective
 from .geo import haversine
 from .combat import UNIT_TYPE_LIB, count_for_ammo_class
 from . import ai as _ai_module
+from . import terrain
+from . import transport as _transport
 
 REEVAL_INTERVAL = 5  # ticks between commander re-evaluations
 
@@ -161,6 +163,9 @@ class Commander:
         """Commander may redirect this unit (not in critical single-use state)."""
         if unit.destroyed or unit.rearming or unit.awaiting_loadout or unit.side.value != self.side:
             return False
+        # Transports only do lifts (engine/transport.py); battalions mid-lift stay on it.
+        if _transport.is_transport(unit) or unit.lift_id or unit.embarked_on:
+            return False
         # RTB and ESCORT are sticky — don't override a unit heading home or on explicit escort.
         if unit.mission is not None and unit.mission.type in (MissionType.RTB, MissionType.ESCORT):
             return False
@@ -283,6 +288,16 @@ class Commander:
                     if gap <= 0:
                         return
                     candidates = sorted([u for u in available if u.unit_class == uc], key=dist_to_ref)
+                    # Ground units can only take objectives across water if the side has
+                    # a transport that could carry them; those sort after units that can walk.
+                    if uc == UnitClass.GROUND and goal.objective_id in objectives:
+                        gobj = objectives[goal.objective_id]
+                        walk = [u for u in candidates if terrain.same_landmass(u.lat, u.lon, gobj.lat, gobj.lon)]
+                        eta = {u.id: _transport.best_lift_hours(units, u, gobj, objectives)
+                               for u in candidates if u not in walk}
+                        lift = sorted((u for u in candidates if eta.get(u.id) is not None),
+                                      key=lambda u: eta[u.id])  # fastest delivery first
+                        candidates = walk + lift
                     if uc == UnitClass.AIR:
                         candidates = [u for u in candidates if u.airborne]
                     # Skip units that don't have enough fuel to reach the goal and RTB.
