@@ -23,6 +23,7 @@ from . import transport
 from .intel import IntelPicture
 from .space import SpaceISR
 from .intent import IntentModel
+from .decisions import DecisionManager
 from . import terrain
 
 
@@ -40,6 +41,8 @@ class SimulationEngine:
         self.space = SpaceISR()
         # Indicators & warnings: each side's read of each enemy nation's intent
         self.intent = IntentModel()
+        # Delegation: which AI decisions a human side is asked about (all auto by default)
+        self.decisions = DecisionManager()
         self.sim_time: datetime = datetime.utcnow()
         self.tick_duration: float = 60.0
         self.speed_multiplier: float = 1.0
@@ -212,6 +215,8 @@ class SimulationEngine:
 
         # Space ISR: optional satellite constellations per nation
         self.space.load(data, self.sim_time)
+        # Human sides and delegation levels (default: no human side → all auto)
+        self.decisions.load(data)
 
         # Load side goals and initialise commanders
         # Keys of `goals` are coalitions (coalition-wide goals) or nation ids.
@@ -358,6 +363,7 @@ class SimulationEngine:
 
     def tick(self) -> None:
         self._detection_picture = build_detection_picture(self.units)
+        self.decisions.tick(self)
         self.intel.update(self.units, self.tick_count, self.tick_duration)
 
         # Pre-tick inbound survival: ∏(1−pk_i) per target for missiles already in flight.
@@ -1100,8 +1106,10 @@ class SimulationEngine:
         # threat assessment (hold + ISR over a likely invasion target at HIGH+).
         # Reactive goals aren't stored or shown as player goals.
         for side, cmd in self.commanders.items():
+            gate = (lambda key, make, side=side:
+                    self.decisions.gate(self, side, "indicator_response", key, make))
             cmd.set_goal_objects(self.goals_for_coalition(side)
-                                 + self.intent.reactive_goals(side, self.objectives))
+                                 + self.intent.reactive_goals(side, self.objectives, gate))
 
     def clear_mission(self, unit_id: str) -> bool:
         unit = self.units.get(unit_id)
@@ -1163,6 +1171,7 @@ class SimulationEngine:
             "map": terrain.current_map,
             "constellations": self.space.to_state(self),
             "assessments": {side: self.intent.to_state(side) for side in ("blue", "red")},
+            "decisions": self.decisions.to_state(),
             "nations": self.nations.to_state(),
             "goals": {
                 side: [g.to_dict() for g in self.goals_for_coalition(side)]

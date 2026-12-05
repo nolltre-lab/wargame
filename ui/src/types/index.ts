@@ -142,6 +142,9 @@ export interface CombatEvent {
   contacts?: number;
   indicator?: string;
   level?: string;
+  title?: string;
+  option?: string;
+  by?: string;
   score?: number;
   detail?: string;
   // coalition_change fields
@@ -151,7 +154,7 @@ export interface CombatEvent {
   units_switched?: number;
   type: 'engagement' | 'destroyed' | 'captured' | 'out_of_ammo' | 'low_fuel' | 'rtb_complete' | 'partial_rearm' | 'bingo_fuel' | 'winchester' | 'commander_assign' | 'missile_intercept' | 'sensor_loss' | 'coalition_change'
     | 'lift_assigned' | 'embarked' | 'troops_landed' | 'lost_in_transit' | 'fuel_exhausted'
-    | 'satellite_pass' | 'indicator' | 'threat_level';
+    | 'satellite_pass' | 'indicator' | 'threat_level' | 'decision_required' | 'decision_made';
   attacker_id?: string;
   attacker_name?: string;
   target_id?: string;
@@ -195,6 +198,29 @@ export interface ThreatAssessment {
   level: 'LOW' | 'ELEVATED' | 'HIGH' | 'IMMINENT';
   likely_target: string | null;
   indicators: { kind: string; detail: string; weight: number; tick: number }[];
+}
+
+/** Delegation / pending decisions (engine/decisions.py) */
+export interface PendingDecision {
+  id: string;
+  side: Side;
+  category: string;
+  key: string;
+  title: string;
+  detail: string;
+  options: { id: string; label: string; effect: string }[];
+  recommended: string;
+  major: boolean;
+  created_tick: number;
+  timeout_min: number;
+}
+export interface DecisionState {
+  pending: PendingDecision[];
+  policy: Record<Side, { human: boolean; auto_pause: boolean; levels: Record<string, string> }>;
+  categories: Record<string, string>;
+  levels: string[];
+  history: { tick: number; side: Side; category: string; option: string; title: string; by: string }[];
+  paused_for_decision: boolean;
 }
 
 /** Satellite constellation (engine/space.py) */
@@ -249,6 +275,7 @@ export interface SimState {
   map: string;   // "earth" or a fictional map id (e.g. "tri_islands")
   constellations: Constellation[];
   assessments: { blue: ThreatAssessment[]; red: ThreatAssessment[] };
+  decisions: DecisionState;
   speed_multiplier: number;
 }
 

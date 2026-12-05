@@ -48,6 +48,7 @@ export const useSimStore = create<SimStore>((set, get) => ({
   map: 'earth',
   constellations: [],
   assessments: { blue: [], red: [] },
+  decisions: { pending: [], policy: { blue: { human: false, auto_pause: true, levels: {} }, red: { human: false, auto_pause: true, levels: {} } }, categories: {}, levels: [], history: [], paused_for_decision: false },
   speed_multiplier: 1,
   perspective: 'god',
 
@@ -58,7 +59,9 @@ export const useSimStore = create<SimStore>((set, get) => ({
 
   setSimState: (state) =>
     set((prev) => {
-      const incoming = state.events ?? [];
+      // A tick's events arrive with its broadcast; REST calls (goals, decisions,
+      // delegation) rebroadcast the same state — don't log those events twice.
+      const incoming = state.tick !== prev.tick ? (state.events ?? []) : [];
       const newLog = incoming.length > 0
         ? [...incoming, ...prev.eventLog].slice(0, MAX_LOG_EVENTS)
         : prev.eventLog;
@@ -80,6 +83,7 @@ export const useSimStore = create<SimStore>((set, get) => ({
         map: state.map ?? 'earth',
         constellations: state.constellations ?? [],
         assessments: state.assessments ?? { blue: [], red: [] },
+        decisions: state.decisions ?? prev.decisions,
         speed_multiplier: state.speed_multiplier ?? 1,
         latestEvents: incoming,
         eventLog: newLog,

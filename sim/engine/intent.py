@@ -210,16 +210,38 @@ class IntentModel:
 
     # ── Reaction ─────────────────────────────────────────────────────────────
 
-    def reactive_goals(self, side: str, objectives) -> List[SideGoal]:
-        """Temporary coalition goals for a side under HIGH+ threat with a likely target."""
+    def reactive_goals(self, side: str, objectives, gate=None) -> List[SideGoal]:
+        """Temporary coalition goals for a side under HIGH+ threat with a likely target.
+
+        `gate(key, make)` (engine.decisions) decides whether to react: "reinforce"
+        (hold + ISR, the AI's recommendation), "monitor" (ISR only), "ignore", or
+        None while a human player hasn't answered. Without a gate: reinforce."""
         goals: List[SideGoal] = []
         seen = set()
         for a in self.assessments.get(side, {}).values():
-            if LEVEL_RANK[a.level] >= LEVEL_RANK["HIGH"] and a.likely_target in objectives \
-                    and a.likely_target not in seen:
-                seen.add(a.likely_target)
+            if LEVEL_RANK[a.level] < LEVEL_RANK["HIGH"] or a.likely_target not in objectives \
+                    or a.likely_target in seen:
+                continue
+            seen.add(a.likely_target)
+            obj = objectives[a.likely_target]
+
+            def make(a=a, obj=obj):
+                return {
+                    "title": f"Threat {a.level} from {a.about.title()}: likely target {obj.name}",
+                    "detail": "; ".join(i["detail"] for i in a.indicators[:3]),
+                    "options": [
+                        ("reinforce", f"Reinforce {obj.name}", "top priority: hold (1 battalion, 1 fighter) + ISR over it"),
+                        ("monitor", "Monitor only", "ISR over it, no forces moved"),
+                        ("ignore", "Ignore", "no change to current goals"),
+                    ],
+                    "recommended": "reinforce",
+                    "major": a.level == "IMMINENT",
+                }
+            choice = gate(f"{a.about}:{a.likely_target}", make) if gate else "reinforce"
+            if choice == "reinforce":
                 goals.append(SideGoal(type="hold", objective_id=a.likely_target, priority=0,
                                       ground_count=1, air_count=1))
+            if choice in ("reinforce", "monitor"):
                 goals.append(SideGoal(type="surveil", objective_id=a.likely_target, priority=0, air_count=1))
         return goals
 

@@ -419,6 +419,22 @@ def update(engine) -> List[dict]:
         if best is None:
             continue  # nothing can carry it right now; it waits
         _, t, plan = best
+        # Launching a cross-water operation is an escalation step: a human side
+        # may want to approve it (engine.decisions, category "invasion").
+        how = {"beach": "amphibious landing", "port": "sealift into port",
+               "airland": "air-landing", "paradrop": "airborne assault"}.get(plan["method"], plan["method"])
+
+        def make(cargo=cargo, t=t, obj=obj, how=how):
+            return {
+                "title": f"Launch {how}: {cargo.name} to {obj.name}",
+                "detail": f"{t.name} carries {cargo.name} ({transport_class(cargo)}) to {obj.name}.",
+                "options": [("approve", "Launch", "the transport sails/flies now"),
+                            ("hold", "Hold", "the battalion waits; asked again later")],
+                "recommended": "approve",
+                "major": True,
+            }
+        if engine.decisions.gate(engine, cargo.side.value, "invasion", obj.id, make) != "approve":
+            continue
         t.mission = Mission(
             type=MissionType.LIFT, status=MissionStatus.EN_ROUTE,
             target_unit_id=cargo.id, objective_id=obj.id, goal_owner=cargo.mission.goal_owner,

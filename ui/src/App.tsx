@@ -5,6 +5,7 @@ import { MissilePanel } from './components/MissilePanel';
 import { EventLog } from './components/EventLog';
 import { GoalsPanel } from './components/GoalsPanel';
 import { AssessmentPanel } from './components/AssessmentPanel';
+import { DecisionPanel, DelegationPanel } from './components/DecisionPanel';
 import { ScenarioBuilder } from './components/ScenarioBuilder';
 import { useSimSocket } from './hooks/useSimSocket';
 import { useSimStore, type Perspective } from './store/simStore';
@@ -21,6 +22,7 @@ export default function App() {
   const [rings, setRings] = useState<RingToggles>({ sensor: false, airWeapon: false, surfaceWeapon: false, territory: false });
   const [mode, setMode] = useState<'sim' | 'builder'>('sim');
   const [showGoals, setShowGoals] = useState(false);
+  const [showDelegation, setShowDelegation] = useState(false);
   const [speed, setSpeed] = useState<number>(60);
 
   const SPEEDS = [1, 5, 10, 30, 60];
@@ -57,6 +59,8 @@ export default function App() {
       <EventLog />
       <AssessmentPanel />
       {showGoals && <GoalsPanel />}
+      {showDelegation && <DelegationPanel />}
+      <DecisionPanel />
 
       {/* Sim control bar */}
       <div style={{
@@ -131,6 +135,15 @@ export default function App() {
           ...MONO, fontSize: 11, padding: '4px 12px', cursor: 'pointer', letterSpacing: 1,
         }}>
           ⊞ GOALS
+        </button>
+
+        <button onClick={() => setShowDelegation(g => !g)} style={{
+          background: showDelegation ? '#1a1400' : 'transparent',
+          border: `1px solid ${showDelegation ? '#ddaa44' : '#2a4a6a'}`,
+          color: showDelegation ? '#ddaa44' : '#4a8aaa',
+          ...MONO, fontSize: 11, padding: '4px 12px', cursor: 'pointer', letterSpacing: 1,
+        }}>
+          ⚖ DELEGATION
         </button>
 
         <button onClick={() => setMode('builder')} style={{

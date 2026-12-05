@@ -104,6 +104,17 @@ function formatEvent(e: CombatEvent): { text: string; color: string } {
         + ((e.clouded?.length ?? 0) > 0 ? `, ${e.clouded!.length} clouded` : '');
     return { text: `🛰 [${side.toUpperCase()}] ${e.constellation}: ${why} (T+${e.tick ?? '?'})`, color: '#6a8aaa' };
   }
+  if (e.type === 'decision_required' || e.type === 'decision_made') {
+    const side = e.side ?? 'unknown';
+    const color = side in SIDE_COLOR ? SIDE_COLOR[side as 'blue' | 'red'] : '#aaa';
+    const by = e.by === 'player' ? 'you' : e.by === 'timeout' ? 'timeout → recommendation' : e.by === 'inform' ? 'AI (inform)' : e.by;
+    return {
+      text: e.type === 'decision_required'
+        ? `? [${side.toUpperCase()}] DECISION: ${e.title} (T+${e.tick ?? '?'})`
+        : `✓ [${side.toUpperCase()}] ${e.title} → ${(e.option ?? '').toUpperCase()} by ${by} (T+${e.tick ?? '?'})`,
+      color,
+    };
+  }
   if (e.type === 'threat_level') {
     const side = e.side ?? 'unknown';
     const color = e.level === 'IMMINENT' ? '#ff3333' : e.level === 'HIGH' ? '#ff8833' : '#ddcc44';

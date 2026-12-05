@@ -97,6 +97,7 @@ async def start_sim(control: SimControl = SimControl()) -> dict:
     if control.speed is not None:
         sim.speed_multiplier = control.speed
         sim.tick_duration = float(control.speed)  # tick covers speed sim-seconds → interval = 1s
+    sim.decisions.paused_for_decision = False
     if not sim.running:
         sim.running = True
         sim_task = asyncio.create_task(_run_sim())
@@ -433,6 +434,45 @@ async def advisor_goals(req: GoalSuggestRequest) -> dict:
     finally:
         t.set_map(previous)
     return {"goals": goals, "rationale": why}
+
+
+# ── Delegation / decisions (clash phase) ─────────────────────────────────────
+
+@app.get("/decisions")
+async def get_decisions() -> dict:
+    """Pending decisions for human sides, delegation policy and recent history."""
+    return sim.decisions.to_state()
+
+
+class DecisionAnswer(BaseModel):
+    option: str
+
+
+@app.post("/decisions/{decision_id}")
+async def answer_decision(decision_id: str, req: DecisionAnswer) -> dict:
+    try:
+        res = sim.decisions.resolve(sim, decision_id, req.option)
+    except KeyError:
+        raise HTTPException(status_code=404, detail="Decision not found (already answered or timed out)")
+    except ValueError as e:
+        raise HTTPException(status_code=400, detail=str(e))
+    await broadcast(sim.get_state())
+    return res
+
+
+class DelegationRequest(BaseModel):
+    human: Optional[bool] = None
+    auto_pause: Optional[bool] = None
+    levels: Optional[dict] = None     # {category: ask|ask_major|inform|auto}
+
+
+@app.post("/delegation/{side}")
+async def set_delegation(side: str, req: DelegationRequest) -> dict:
+    if side not in ("blue", "red"):
+        raise HTTPException(status_code=400, detail="side must be 'blue' or 'red'")
+    sim.decisions.configure(side, req.human, req.levels, req.auto_pause)
+    await broadcast(sim.get_state())
+    return sim.decisions.to_state()["policy"][side]
 
 
 class LoadRequest(BaseModel):
