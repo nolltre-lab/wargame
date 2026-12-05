@@ -2,6 +2,28 @@
 
 Autonomous military simulation where sides pursue high-level goals without player micro-management. Player defines scenarios and goals; AI handles all tactical execution. Focus is on emergent outcomes, not RTS-style unit control.
 
+## Vision / End Goal
+
+**"Civilization meets DCS"**: a grand-strategy simulation centred on military strategy, with detailed engagement modelling underneath. It is simulation-first and graphics-light. It's something to **watch**: the human steps in only by pausing and adjusting macro or micro goals, never by moving units.
+
+**Game loop**
+
+1. **Starting position**: the player picks a nation and optionally which other nations it is in a coalition with. Today's real-world alliances and conflicts are the defaults (NATO, CSTO, Russia–Ukraine and so on).
+2. **Start date**: can be the present or the future. A future date gives forces *projected* to that point, from announced procurement (e.g. GlobalEye, A26, FDI) plus economic capacity.
+3. **Goals**: each nation defines its own end goal (hold, capture, defend and prosper, etc.). AI nations set their own goals, and **the human player doesn't see them**.
+4. **Build-up phase** (heavily accelerated time, months to years): an **economic engine** (GDP/PPP, growing or shrinking depending on choices such as defence spending share, war damage and sanctions) funds procurement. Each nation's AI builds its force composition from its budget and its goals.
+5. **Strategic decision**: each AI nation decides **whether and when** to attack. It may attack because conquest is part of its goal, or because a preemptive strike looks like the best defence. War isn't a given.
+6. **Clash phase** (less accelerated, 60 s ticks): the existing detailed sim of sensors, missiles, logistics and commander AI.
+7. **Diplomacy throughout**: nations can join, leave or break alliances and coalitions while the game runs.
+
+**Winning**: you win if your nation achieves its goal. It isn't zero-sum: if every nation's goal is "defend and prosper" and nobody attacks, everyone can win.
+
+**Learning**: experience builds up **per coalition, across runs and across scenarios**, so repeated runs make each side better. A **fresh run** option plays without loading memory. That memory isn't wiped, only left unused for that run.
+
+**Players**: at first, one human (a nation or a coalition) and every other nation played by AI. Multiplayer with several humans comes later.
+
+**Scope**: Baltic / Arctic theater for now. Global is the long-term target.
+
 ## Architecture
 
 ```
@@ -50,15 +72,41 @@ Frontend: http://localhost:5173
 - **Battalion minimum**: Ground forces are never controlled below battalion level
 - **Goal-oriented**: Units receive goals ("protect X", "capture Y"), not move orders
 - **No micro-management**: Player sets scenario goals; AI decomposes and executes
-- **Learning**: Units and teams accumulate experience across runs of the same scenario
+- **Learning**: Coalitions accumulate experience across runs and scenarios; a fresh run can play without loading memory
+- **Hidden intent**: AI nations' goals are not visible to the human player
+- **Non-zero-sum victory**: each nation wins by achieving its own goal; several can win at once
+- **Simulation over graphics**: the human watches and steers through goals, pausing to adjust
 
 ## Development Roadmap
 
 Status markers: ✅ done · 🔄 in progress · ⬜ not started
 
+The roadmap is split into **two tracks that can progress independently**, plus a shared foundation both depend on and an integration section where they meet:
+
+- **Track A — Conflict**: the detailed clash-phase sim (60 s ticks): units, sensors, missiles, logistics, commander AI, learning.
+- **Track B — Strategy**: the nation-level build-up phase (accelerated strategic ticks): economy, defence industry, arms trade, diplomacy, strategic AI.
+- **Shared Foundation**: data-model changes both tracks need. Do these first.
+- **Integration**: wiring the two tracks together (time handover, forces ↔ units, results ↔ economy/relations).
+
+Work can alternate between tracks. Each track should stay runnable and testable on its own.
+
 ---
 
-### Phase 1 — Combat + Detection ✅
+## Shared Foundation ⬜
+
+- [x] **Side → nation refactor** — `engine/nation.py`: `NationRegistry` of `Nation(id, name, coalition)`, built at scenario load from every terrain-known country (neutral by default) + objective countries + the scenario's `coalitions` map. `Unit.nation` (lowercase id, e.g. `"sweden"`). A unit may give only `nation` and its `side` is derived from the nation's coalition. A unit with a nation not in any coalition makes that nation join the unit's side (e.g. `"usa"` units on blue without listing usa). Missing nation (all older scenarios) is inferred: the coalition-member country whose territory/EEZ the unit sits in, else the nearest same-side objective's country, else the side's first listed member. Position-based inference is only a fallback (a Swedish AWACS orbiting over Finnish waters infers as Finland), so set `nation` explicitly where it matters. `baltic_flashpoint.json` now does (usa, sweden, united_kingdom, netherlands, estonia, russia). `SimulationEngine.set_nation_coalition(nation, coalition)` is the **single entry point for side changes** (future B4 diplomacy): the nation's living units switch side and drop mission/waypoints so the new commander re-tasks them, home-country objectives held by the old coalition follow, neutral routing is recomputed, and a `coalition_change` event goes out with the next tick. In-flight missiles keep their firing side. Clash-phase code still keys on `unit.side` (fast, unchanged). `neutral_countries` now comes from the registry (same result as before). REST: `GET /nations`, `POST /nations/{id}/coalition {"coalition": "blue"|"red"|null}`. State broadcast includes `nations`. UI: nation shown in UnitPanel header, NATION picker (blank = auto) in the builder's unit config, `coalition_change` rendered in EventLog. Verified: seeded 40-tick run of `baltic_flashpoint.json` produces identical unit state before/after the refactor. **Known limits**: still exactly two coalitions (blue/red), so a nation with living units cannot go neutral (rejected with 400) and there is no third, independently hostile side yet. Commander goals stay per coalition, not per nation.
+- [ ] **Relations & reputation data model** — a bilateral relations score for every pair of nations, plus public per-nation reputations (e.g. supplier reliability). Data and storage only. Dynamics live in B4, and clash-phase triggers in Integration.
+- [ ] **Unit procurement cost** *(from old Phase 5)* — `unit_cost_musd` field per unit type in `unit_types.json` (million USD, rough open-source estimates). Examples: F-35A ~80 M$, JAS 39E ~70 M$, Su-35S ~65 M$, Arleigh Burke DDG ~2 500 M$, FDI frigate ~1 500 M$, Visby corvette ~185 M$, Bayraktar TB3-class UCAV ~5 M$, Loyal Wingman-class ~3 M$, Type 212A sub ~500 M$, S-400 battery ~400 M$.
+- [ ] **Weapon loadout cost** *(from old Phase 5)* — `cost_musd` per weapon in `weapon_library` (total unit cost should include one full war-load). Loaded cost = base unit + loadout cost delta (e.g. 8×Meteor adds ~64 M$, 32×SM-6 adds ~1 000 M$). Makes loadout choice financially meaningful.
+- [ ] **Origin data** — `origin_nation` per unit type and weapon, plus a component bill of origin for key subsystems (engine, radar, seeker). Feeds B3 exports/vetoes and supplier dependency.
+
+---
+
+## Track A — Conflict (Clash Phase)
+
+---
+
+### A1 — Combat + Detection ✅ *(formerly Phase 1)*
 
 - [x] Unit type library (26 types, open-source data: sensor_km, weapon_km, attack_per_tick, max_speed_kmh)
 - [x] HP, damage, destruction — units persist as `destroyed: true` for UI and future learning
@@ -79,7 +127,7 @@ Status markers: ✅ done · 🔄 in progress · ⬜ not started
 
 ---
 
-### Phase 2 — Autonomous Commander AI 🔄
+### A2 — Autonomous Commander AI 🔄 *(formerly Phase 2)*
 
 - [x] **Air unit initial state** — `airborne` field on Unit; ground units wait for tasking; airborne units auto-fly a holding orbit when no mission active; builder snaps ground units to nearest airfield/base; builder toggle per unit
 - [x] **Area patrol (non-targeted)** — `area_patrol` mission type with embedded `patrol_lat/lon`; no objective link; for CAP, naval patrol lanes, ASW sweeps; UnitPanel supports it
@@ -111,13 +159,13 @@ Status markers: ✅ done · 🔄 in progress · ⬜ not started
 - [x] **EMCON AI** — SAM batteries start passive (emcon=False) and activate only when a threat enters weapon_km×1.2 range; stealth aircraft (stealth_emcon=true) go radar-silent when data-link network provides coverage and reactivate when intercepting; EMCON bootstrap in load_scenario() ensures correct initial state.
 - [x] **Base inventory / supply chain** — `Objective.stores: Optional[Dict[str, float]]` (weapon_library name, legacy `aa`/`ag`/`as`, or `"fuel"` → abstract per-class fuel units via `SimulationEngine._FUEL_CAPACITY_UNITS`); `None` = unlimited, fully backward compatible with every scenario that doesn't opt in. `Unit.rearm_base_id` tracks which objective is currently supplying a unit's rearm — set on RTB arrival (air/naval) and on entering rearm-in-place (ground/emplaced SAMs now attribute their in-place resupply to the nearest friendly base too, via `_nearest_friendly_base()`). `_complete_rearm()` draws fuel and each preset magazine key from that base's `stores` (a key absent from `stores` stays unlimited — lets a scenario author constrain only the munitions they care about); a shortfall issues what's available and emits a `partial_rearm` event alongside `rtb_complete`. `_resupply_bases()` trickles every tracked key back toward its load-time ceiling each tick (`obj.resupply_rate` per key, or a default full-refill-over-48-sim-hours) — the passive stand-in for convoys/airlifts. `_resolve_objective_control()` halves remaining stores on a capture flip (partial transfer, not full). UI: the map's objective popup shows a live STORES readout (current/cap, red at zero); UnitPanel's loadout picker fetches `/unit-types` and annotates any preset the current rearm base can't fully stock with a non-blocking `⚠ weapon short/need` hint — presets stay selectable either way, matching the partial-rearm mechanic. `baltic_flashpoint.json` has three worked examples: Ämari AB well-stocked, Paldiski explicitly zeroed on `harpoon_blk2`/`atacms` ("no anti-ship stores at all"), Pskov AB scarce on `r77` with a slow `resupply_rate` (supply-line disruption). Scenario Builder UI for editing stores deferred — set via scenario JSON for now (same as `goals` before their UI existed).
 - [x] **Territorial boundaries + airspace / EEZ respecting** — the 12nm territorial-sea/airspace polygon system, `neutral_countries` obstacle routing, and the builder+sim-overlay toggleable layer were already mostly built from earlier terrain work; two real gaps closed it out. (1) `SimulationEngine.neutral_countries` was derived from `all_obj_countries - coalitions`, i.e. only countries with a scenario *objective* could ever be neutral — in `baltic_flashpoint.json` that computed to an **empty set** (only estonia/russia have objectives, and both are coalition-assigned), so the entire system was dead code in the shipped scenario despite the `coalitions` block deliberately listing 5 objective-less countries (latvia/lithuania/poland/finland/sweden) specifically to exempt them. Fixed: `terrain._load_countries(); self.neutral_countries = set(terrain._c_names) - set(country_to_side.keys())` — now correctly resolves to `{belarus, germany, denmark, norway}`. (2) Added the missing 200nm EEZ layer so naval routing respects it while air keeps the narrower 12nm airspace, per the roadmap split: `terrain._load_eez()`-equivalent logic (folded into `_load_countries()`, reusing its already-computed per-country land polygons) builds EEZ via **Voronoi median-line approximation** — seeds a Voronoi diagram from sampled coastline points tagged by owning country (`shapely.voronoi_polygons(..., ordered=True)`), groups cells by country, caps each at a 200nm buffer of its own coast, subtracts land. A raw 200nm-buffer union was rejected: in a sea this narrow every country's 200nm buffer overlaps almost the whole Baltic, so naive sequential claiming would badly over-allocate to small coastal countries; Voronoi seeding approximates the real median-line convention instead (verified: every country's EEZ area is 1.3–3.9× its 12nm zone, proportional to open-ocean coastline). `which_country_eez()`/`is_in_neutral_eez()` mirror the existing 12nm functions (with fallback to the 12nm check if EEZ data fails to build). `find_route_naval()` now uses a coarser dedicated grid (`_NAVAL_EEZ_GRID_DEG`/`_NAVAL_EEZ_PAD_DEG`, same reasoning as the air router's coarser grid — a 200nm obstacle dwarfs the fine coastal router's usual padding) and gained the destination-country exemption `find_route_air()` already had (a unit routing *to* a neutral country's own waters isn't blocked from arriving). `/territories` now returns both zones tagged `properties.zone` ("territorial"/"eez") in one FeatureCollection; the existing single "TERRITORY" toggle in both `MapView.tsx` and `BuilderMap.tsx` renders EEZ as a wider/lighter wash under a more opaque 12nm inner band — no new UI control needed. One-time cost at first `_load_countries()` call (process startup, not per scenario-load — cached via `_c_loaded`) grew from ~1.6s to ~3.1s (Voronoi + 200nm buffering on simplified coastlines); verified negligible per-tick/per-route cost even in the worst case (repeated re-routing around a real EEZ obstacle every tick during RTB: ~7ms/call). Known limitation carried over unchanged from the pre-existing 12nm system: the country polygon data and theater clip box are Baltic-specific, same as before — not a new limitation.
-- [ ] **Neutrality-to-belligerent escalation** — each neutral country tracks an `outrage` score (0–100). Score increments: overflying their territory without objective (+5/incident), conducting combat in their airspace (+25), attacking their assets (+50), bombing their cities (+75). When `outrage >= 100` the country joins the coalition opposite the offending side; if both sides have offended, the country joins neither and activates its own SAMs/coast-defence. Requires: country definitions with territory polygons stored in theater JSON; `country_status` dict in SimulationEngine updated each tick; `coalition_change` event in log. Edge cases: attacked by two coalitions → remains non-aligned but hostile to both; scenario can mark countries as `forced_neutral: true` (Sweden/Finland if not at war) to prevent automatic joining.
+- [ ] **Neutrality-to-belligerent escalation** — moved to **B4** (relations side) and **Integration** (clash-phase incident detection).
 
 ---
 
-### Phase 2.5 — Unified Entity Model ⬜
+### A3 — Unified Entity Model ⬜ *(formerly Phase 2.5)*
 
-Pull forward if the current Unit/Missile split becomes a scalability bottleneck — e.g. when adding loitering munitions, sea drones with payloads, or carrier air wings.
+Pull forward within Track A if the current Unit/Missile split becomes a scalability bottleneck — e.g. when adding loitering munitions, sea drones with payloads, or carrier air wings.
 
 **The problem:** `Unit` (persistent platform) and `Missile` (fire-and-forget munition) are separate models. This breaks down for:
 - **Loitering munitions** (Shahed-136, Switchblade, Hero-120): navigate autonomously for minutes–hours, then dive like a missile. Not really a missile (too long-lived, has navigation AI) and not really a unit (consumed on contact).
@@ -144,7 +192,7 @@ Pull forward if the current Unit/Missile split becomes a scalability bottleneck 
 
 ---
 
-### Phase 3 — Unit-level Learning ⬜
+### A4 — Unit-level Learning ⬜ *(formerly Phase 3)*
 
 - [ ] After-action record saved per scenario run (unit survival, damage dealt/taken, mission outcomes)
 - [ ] Experience weights stored per unit ID / scenario (JSON sidecar alongside scenario file)
@@ -154,8 +202,10 @@ Pull forward if the current Unit/Missile split becomes a scalability bottleneck 
 
 ---
 
-### Phase 4 — Team-level Learning ⬜
+### A5 — Team-level Learning ⬜ *(formerly Phase 4)*
 
+- [ ] Experience stored **per coalition** and carried **across scenarios** (not only repeated runs of the same one)
+- [ ] "Fresh run" toggle — play a scenario without loading learned memory (memory is kept, just not used)
 - [ ] Side-level experience aggregated from all unit after-action records
 - [ ] Commander AI reads team weights to adjust objective priority and unit assignment
 - [ ] PyTorch MPS backend for weight updates (Apple Silicon GPU, never CUDA)
@@ -164,17 +214,93 @@ Pull forward if the current Unit/Missile split becomes a scalability bottleneck 
 
 ---
 
-### Phase 5 — Procurement Budget & Force Composition ⬜
+### A6 — Force Composition Testing ⬜ *(formerly Phase 5)*
+
+> A standalone test bench for the clash phase: hand-built forces on a fixed budget, without the strategic layer. Track B's economy later replaces the fixed budget with a dynamic one. The cost data (`unit_cost_musd`, weapon `cost_musd`) has moved to the Shared Foundation, since both tracks need it.
 
 Design question: what does a given budget actually buy you, and does a drone-heavy navy beat a frigate-heavy one in a Baltic scenario? Assign a side a fixed procurement budget and let the scenario builder spend it. Run the same scenario with different force compositions and compare outcomes.
 
-- [ ] **Unit procurement cost** — `unit_cost_musd` field per unit type in `unit_types.json` (million USD, rough open-source estimates). Examples: F-35A ~80 M$, JAS 39E ~70 M$, Su-35S ~65 M$, Arleigh Burke DDG ~2 500 M$, FDI frigate ~1 500 M$, Visby corvette ~185 M$, Bayraktar TB3-class UCAV ~5 M$, Loyal Wingman-class ~3 M$, Type 212A sub ~500 M$, S-400 battery ~400 M$.
-- [ ] **Weapon loadout cost** — `cost_musd` per weapon in `weapon_library` (total unit cost should include one full war-load). Loaded cost = base unit + loadout cost delta (e.g. 8×Meteor adds ~64 M$, 32×SM-6 adds ~1 000 M$). Makes loadout choice financially meaningful.
 - [ ] **Scenario budget mode** — optional `"budget": {"blue": 5000, "red": 5000}` (M$) field in scenario JSON. When present, builder enforces a running spend total per side and prevents placing units that exceed the remaining budget.
 - [ ] **Budget UI in Scenario Builder** — side-panel budget bar showing total allocated vs remaining per side; unit picker shows cost per unit next to the type name; placing a unit deducts the cost; removing it refunds; loadout changes update the delta in real time.
 - [ ] **Force comparison mode** — save multiple scenario variants (same objectives, same budget, different force compositions) and replay all of them back-to-back; after-action summary shows win rate, objective hold time, unit survival per variant. Primary tool for answering "drone swarm vs FDI frigate" questions.
 - [ ] **Future-force types** — add low-cost autonomous categories to `unit_types.json`: `ucav_attritable` (Loyal Wingman-class, ~3 M$), `usv_strike` (surface drone, ~2 M$), `uuv_torpedo` (underwater drone, ~5 M$), `loitering_munition_battery` (Shahed/Switchblade equivalent, ~0.5 M$/unit). These should have low HP, low RCS, and be available in large swarms within the same budget envelope as a handful of manned platforms.
 - [ ] **Budget-aware Commander AI** — in future-force scenarios, Commander may dynamically reconstitute lost cheap units from a reserve pool (simulating production capacity) rather than treating every loss as permanent; manned platforms never reconstitute.
+
+---
+
+## Track B — Strategy (Build-up Phase)
+
+The nation-level game: economy, industry, trade, diplomacy and the decision whether to go to war. It runs on a **strategic tick** (days to weeks of sim time) and must work **standalone**: until Integration is done, a war declared in Track B resolves through a simple **placeholder combat model** (force-strength comparison with randomness), so the strategic layer can be built and tested without the clash sim.
+
+### B1 — Nations & Setup ⬜
+
+- [ ] **Nation model (full)** — builds on the Shared Foundation nation entity: GDP, PPP, population, defence spending share, treasury, existing order of battle (as abstract force counts per unit type), production capacity per category (air/naval/ground/munitions). Baltic/Arctic nations first.
+- [ ] **Default coalitions** — real-world alliances and conflicts as defaults (NATO, CSTO, bilateral ties, active conflicts). Player can override them at setup.
+- [ ] **Setup flow** — the player picks their nation (or a whole coalition), adjusts coalitions, sets the start date and sets their own goals.
+- [ ] **Hidden per-nation goals** — every nation (AI and human) has its own goals. AI goals are not shown to the human player.
+- [ ] **Strategic tick loop** — a separate, strongly accelerated time loop (days to weeks per tick) with its own state broadcast, independent of the 60 s clash loop.
+
+### B2 — Economy ⬜
+
+- [ ] **Economic engine** — GDP grows or shrinks each strategic tick, affected by defence spending share, war damage, sanctions and trade disruption. The defence budget funds procurement, with production lead times and capacity limits.
+- [ ] **Domestic multiplier** — the sticker price isn't the net cost to the economy. Money spent at home flows back into GDP through jobs, wages, tax revenue and supplier chains. Money spent abroad leaves the economy, and the *supplier's* economy receives it instead. Each purchase has a **domestic content share**: buy ≈ 0–10%, licence-build ≈ 40–70%, develop at home ≈ 85–100%. That share feeds back into GDP through a fiscal multiplier, partly offset by tax revenue. Placeholder values, to be calibrated against open-source data on real deals.
+- [ ] **Future start dates** — project each nation's forces to the start date from announced procurement (deliveries, retirements) plus economic capacity. Uses the existing current/future unit variants (e.g. ASC 890 → GlobalEye, Gotland → A26).
+
+### B3 — Defence Industry & Arms Trade ⬜
+
+- [ ] **Industrial base per nation** — which unit and weapon types each nation can build, with a production efficiency per category (e.g. Sweden: fighters, subs, AShM; Poland: armour via the K2 licence; US: almost everything). Building outside your specialisms costs more and takes longer, and some types (e.g. 5th-gen fighters) can't be built at all without a technology base. Home development brings tech spillover over time (raising efficiency in that category).
+- [ ] **Specialization benefits** — economies of scale: the more a type is produced across the coalition, the lower the unit cost and the higher the production rate. Coalition members gain by focusing on their specialisms and buying the rest from partners.
+- [ ] **Procurement options** — *buy* from a foreign supplier (cheapest, fastest, most dependent), *licence-build* at home (middle ground: higher cost, partial independence, builds up local industry over time), or *develop at home* (most expensive and slowest, fully independent, money stays in the economy — see B2). Real-world **offset agreements** (supplier commits to buying from or investing in the customer's industry) are a negotiable middle path that raises the domestic share of a foreign purchase.
+- [ ] **Exports** — anything a nation builds itself (developed or licence-built) can be offered for export, earning revenue and making the buyer dependent on you.
+- [ ] **Component-origin restrictions** — each unit and weapon type has a bill of origin listing which nations supplied its key components (engine, radar, seeker, etc.). Each component supplier gets a **re-export veto**, the way ITAR-controlled parts work in reality (e.g. Gripen's US-made F414 engine gives the US a say in Gripen exports). The more domestic the content, the fewer vetoes and the more freely you can export.
+- [ ] **Veto behaviour** — a component supplier decides from *its* own relations with the buyer. It may approve, block, or demand something in return. If it blocks, the exporter can drop the deal or redesign the component at home (cost + time, but it removes that veto for good).
+- [ ] **Supplier dependency** — each foreign-sourced unit and munition records its supplier nation. Running it needs the supplier: spare parts, munitions resupply, and upgrades/software support (e.g. F-35 logistics systems). If the supplier leaves the coalition, goes neutral, embargoes or becomes hostile, dependent forces lose readiness over time (falling availability, slower rearm, no resupply of that munition type). In standalone Track B this is an abstract readiness factor; Integration maps it onto clash-phase units and base `stores`.
+- [ ] **Self-sufficiency trade-off** — producing everything at home is resilient and keeps the money in your economy (stronger GDP growth, a wider industrial base, export income), but costs more per unit, so the same budget buys a smaller force *now*. Buying abroad gets a bigger force sooner, but money leaves the economy and dependency builds up. All three effects (force size, GDP impact, dependency risk) must be visible so the AI and the player can weigh them over the long run, not only on sticker price.
+
+### B4 — Diplomacy & Relations ⬜
+
+Builds on the relations/reputation data model in the Shared Foundation.
+
+- [ ] **Relations dynamics** — actions move the bilateral relations scores: arms exports, vetoes, territorial violations, attacks, alliance changes.
+- [ ] **Export fallout** — exporting to a buyer that a third nation sees as an adversary lowers your relations with that third nation, even if it's a friend or coalition partner. Relations with the buyer improve. The penalty scales with how hostile the third nation is to the buyer and how significant the system is (artillery shells < SAMs < fighters). The AI weighs export revenue and influence against the relations cost before agreeing to a sale.
+- [ ] **Veto fallout & supplier reputation** — vetoes have a diplomatic cost for the nation that uses them.
+  - *Directly affected parties*: the vetoed exporter, and the would-be buyer, lose relations with the vetoing nation. Each veto also raises their **diversification drive**, i.e. how likely they are to home-source that component, find another supplier, or prefer suppliers without such strings in future deals. Repeated vetoes make the effect stronger.
+  - *Third parties*: each nation has a public **supplier reliability reputation**, built from its history of vetoes, embargoes and support cut off during crises. Every nation watches it. When reliability drops, nations with *similar* dependencies on that supplier (same component types, same platforms) also raise their diversification drive and may start home-sourcing or switching, even though they were never vetoed themselves. Relations with the vetoing nation take a smaller hit across the board, larger for nations that sympathise with the vetoed party.
+  - *Net effect*: a veto buys short-term control at the cost of long-term market share and influence. Vetoing often speeds up competitors' industrial independence. The AI weighs this before vetoing, and AI buyers factor supplier reliability into every procurement choice (buy / licence / develop).
+- [ ] **Alliances form and break** — nations can form, join, leave and break alliances during play, driven by relations. Arms dependency is an input: a supplier gains leverage over its customers, and breaking an alliance carries the cost of losing support for supplier-dependent forces.
+- [ ] **Neutrality-to-belligerent escalation** *(moved from A2)* — each neutral country tracks an `outrage` score (0–100), now a special case of the relations score. Score increments: overflying their territory without objective (+5/incident), conducting combat in their airspace (+25), attacking their assets (+50), bombing their cities (+75). When `outrage >= 100` the country joins the coalition opposite the offending side; if both sides have offended, the country joins neither and activates its own SAMs/coast-defence. `coalition_change` event in log. Scenario can mark countries as `forced_neutral: true` to prevent automatic joining. The clash-phase incident detection is part of Integration; the relations side lives here.
+
+### B5 — Strategic UI ⬜
+
+- [ ] **Strategic dashboard (time series)** — every strategic quantity is tracked per strategic tick and shown as history charts in the UI, the way resources are in a 4X game. This covers GDP / PPP, defence budget and its spend breakdown (domestic vs foreign), treasury, production queues, force size by category, relations scores (the player's nation vs every other nation), public reputations (e.g. supplier reliability), dependency exposure (share of the force tied to each foreign supplier) and diversification drive. Major events (vetoes, exports, alliance changes, war declarations) are marked on the timeline so cause and effect are visible. **Fog of intent applies**: the player sees their own scores, public reputations and observable actions, but not AI nations' hidden goals or their private relations with each other.
+- [ ] **Decision prompts for the human player** — any major decision affecting the player's nation that would move relations, reputation or the economy pauses the sim (or auto-pauses, configurable) and asks the player. Examples: a component veto request on another nation's export, an incoming arms-export request, a procurement choice (buy / licence / develop) above a cost threshold, an alliance invitation or exit, an offset negotiation, a response to a veto against you. Each prompt shows the options with **projected effects** (relations change per affected nation, reputation change, GDP/budget impact, dependency change). AI nations make the same decisions on their own. Optional later: per-category **delegation** ("let my advisor handle export approvals under X M$") so low-stakes prompts don't flood the player.
+
+### B6 — Strategic AI ⬜
+
+- [ ] **AI force planning** — each AI nation spends its budget on a force mix that fits its goals and the threats it sees, weighing the specialization/dependency/self-sufficiency trade-offs from B3.
+- [ ] **AI trade & diplomacy decisions** — AI nations decide on exports, vetoes, offsets and alliance moves using the same projected effects shown to the human in B5.
+- [ ] **War decision** — the AI decides whether and when to attack: because conquest is in its goals, or as a preemptive strike when it judges an attack is coming and striking first pays off. Peace is a valid outcome.
+
+---
+
+## Integration — Where the Tracks Meet ⬜
+
+Connects the strategic layer (Track B) with the clash sim (Track A). Each item can be done as soon as both sides it touches exist.
+
+- [ ] **Two-speed time handover** — build-up (strategic ticks) → clash (60 s ticks) when a war starts, and back to build-up when fighting stops. Replaces Track B's placeholder combat model.
+- [ ] **Forces → units** — abstract force counts from Track B are turned into placed clash-phase units (positions from bases/objectives, loadouts from the munitions stockpile).
+- [ ] **Clash results → strategy** — losses, munitions spent, captured territory and war damage feed back into the economy, production needs and relations.
+- [ ] **Supplier dependency in combat** — readiness loss from B3 mapped onto clash units: availability, rearm time, and base `stores` resupply per supplier.
+- [ ] **Clash incidents → relations** — territorial violations, combat in neutral airspace and attacks on neutrals detected in the clash sim drive B4's relations and outrage.
+- [ ] **Victory evaluation** — each nation wins if it achieves its own goals, judged across both phases. Not zero-sum: everyone can win, or nobody.
+- [ ] **Pause & steer** — the human can pause at any point in either phase and adjust macro goals (nation strategy) or micro goals (a specific force's objective).
+
+---
+
+## Scale-out ⬜ *(formerly Phase 8)*
+
+- [ ] Global theater (country, EEZ and terrain data beyond the Baltic/Arctic clip box)
+- [ ] Multiplayer — several human nations, each with goals hidden from the others
 
 ## Unit Types and Combat Capabilities
 
@@ -200,7 +326,8 @@ Valid target classes:
   "start_time": "2024-06-15T04:00:00Z",
   "tick_duration_seconds": 60,
   "objectives": [ { "id": "...", "lat": ..., "lon": ..., "type": "airfield|port|city|base|maritime", "controlling_side": "blue|red|null" } ],
-  "units": [ { "id": "...", "side": "blue|red", "unit_class": "air|ground|naval", "unit_type": "fighter|armor|artillery|infantry|frigate|cruiser", "sidc": "...", "lat": ..., "lon": ... } ]
+  "coalitions": { "blue": ["estonia", "..."], "red": ["russia"] },
+  "units": [ { "id": "...", "nation": "sweden", "side": "blue|red (optional if nation is in a coalition)", "unit_class": "air|ground|naval", "unit_type": "fighter|armor|artillery|infantry|frigate|cruiser", "sidc": "...", "lat": ..., "lon": ... } ]
 }
 ```
 
