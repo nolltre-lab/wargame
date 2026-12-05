@@ -1,5 +1,6 @@
 import { useState, useEffect, useCallback, useMemo } from 'react';
 import { BuilderMap } from './BuilderMap';
+import { BuilderGoals, type GoalBook } from './BuilderGoals';
 import { BuilderUnitPanel } from './BuilderUnitPanel';
 import type { BuilderUnit, BuilderMission, MissionType, UnitTypeInfo, UnitClass, Objective, TheaterInfo } from '../types';
 import { useSimStore } from '../store/simStore';
@@ -63,12 +64,14 @@ export function ScenarioBuilder({ onExit }: Props) {
   const [flyTo, setFlyTo] = useState<{ center: [number, number]; zoom: number } | null>(null);
   // "earth" or a fictional map id — comes from the theater or loaded scenario, saved with the scenario
   const [mapId, setMapId] = useState<string>('earth');
+  // Goals by owner (coalition "blue"/"red" or nation id) — saved as scenario `goals`
+  const [goals, setGoals] = useState<GoalBook>({});
   const [rings, setRings] = useState({ sensor: false, airWeapon: false, surfaceWeapon: false, territory: false });
   const toggleRing = (k: keyof typeof rings) => setRings(r => ({ ...r, [k]: !r[k] }));
   const [coalitions, setCoalitions] = useState<Record<string, 'blue' | 'red' | null>>({});
   const [collapsed, setCollapsed] = useState<Record<string, boolean>>({
     basemaps: false, coalitions: false, unitpicker: false,
-    placed: false, selected: false, load: true, save: false,
+    placed: false, selected: false, load: true, save: false, goals: false,
   });
   const toggleSection = (key: string) => setCollapsed(prev => ({ ...prev, [key]: !prev[key] }));
 
@@ -152,6 +155,7 @@ export function ScenarioBuilder({ onExit }: Props) {
       (savedCo.red ?? []).forEach((c: string) => { restoredCoalitions[c] = 'red'; });
       setCoalitions(restoredCoalitions);
       setScenarioName(filename.replace(/\.json$/, ''));
+      setGoals((data.goals ?? {}) as GoalBook);
       const loadedMap: string = data.map ?? 'earth';
       setMapId(loadedMap);
       if (loadedMap !== 'earth') {
@@ -185,6 +189,7 @@ export function ScenarioBuilder({ onExit }: Props) {
       setSelectedId(null);
       setPlacingType(null);
       setScenarioName(`${id}_scenario`);
+      setGoals({});
       setMapId(data.map ?? 'earth');
       if (data.center && data.zoom) {
         setFlyTo({ center: data.center as [number, number], zoom: data.zoom });
@@ -285,6 +290,7 @@ export function ScenarioBuilder({ onExit }: Props) {
       start_time: '2024-06-15T04:00:00Z',
       tick_duration_seconds: 60,
       ...(mapId !== 'earth' ? { map: mapId } : {}),
+      ...(Object.values(goals).some(g => g.length > 0) ? { goals } : {}),
       coalitions: {
         blue: Object.entries(coalitions).filter(([, v]) => v === 'blue').map(([k]) => k),
         red:  Object.entries(coalitions).filter(([, v]) => v === 'red').map(([k]) => k),
@@ -331,7 +337,7 @@ export function ScenarioBuilder({ onExit }: Props) {
       setSaveStatus('error');
       setTimeout(() => setSaveStatus('idle'), 3000);
     }
-  }, [scenarioName, placedUnits, objectives, coalitions, mapId]);
+  }, [scenarioName, placedUnits, objectives, coalitions, mapId, goals]);
 
   // ── Load in sim ───────────────────────────────────────────────────────────
   const loadInSim = useCallback(async () => {
@@ -591,6 +597,22 @@ export function ScenarioBuilder({ onExit }: Props) {
                 </div>
               ))}
             </div>
+          )}
+
+          {/* Goals for the active side (with advisor suggestions) */}
+          {objectives.length > 0 && (
+            <>
+              <div style={sectionHead('goals')} onClick={() => toggleSection('goals')}>
+                <span>GOALS · {activeSide.toUpperCase()}</span>{chevron('goals')}
+              </div>
+              {!collapsed['goals'] && (
+                <BuilderGoals
+                  side={activeSide} goals={goals} onChange={setGoals}
+                  objectives={objectives} coalitions={coalitions} units={placedUnits}
+                  mapId={mapId} apiBase={API}
+                />
+              )}
+            </>
           )}
 
           {/* Load scenario */}

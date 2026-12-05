@@ -402,6 +402,39 @@ async def adjust_reputation(req: ReputationAdjust) -> dict:
     return {"nation": req.nation.lower(), "kind": req.kind, "value": value}
 
 
+# ── Setup advisor (B1, first step: suggested goals) ──────────────────────────
+
+class GoalSuggestRequest(BaseModel):
+    side: str
+    stance: str = "defensive"          # defensive | balanced | offensive
+    objectives: list
+    coalitions: dict = {}
+    units: list = []
+    map: Optional[str] = None          # "earth" (default) or a fictional map id
+
+
+@app.post("/advisor/goals")
+async def advisor_goals(req: GoalSuggestRequest) -> dict:
+    """Suggest a goal set for a side from the scenario being built (objectives,
+    coalitions, placed units). Returns {goals: {owner: [...]}, rationale: [...]}."""
+    from engine.advisor import suggest_goals
+    from engine import terrain as t
+    if req.side not in ("blue", "red"):
+        raise HTTPException(status_code=400, detail="side must be 'blue' or 'red'")
+    # Land-reachability needs the scenario's map; switch and restore synchronously
+    # (no await in between) so a running sim is undisturbed.
+    previous = t.current_map
+    try:
+        t.set_map(req.map or "earth")
+    except ValueError as e:
+        raise HTTPException(status_code=404, detail=str(e))
+    try:
+        goals, why = suggest_goals(req.side, req.stance, req.objectives, req.coalitions, req.units)
+    finally:
+        t.set_map(previous)
+    return {"goals": goals, "rationale": why}
+
+
 class LoadRequest(BaseModel):
     scenario: str
 
