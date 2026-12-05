@@ -28,8 +28,9 @@ const SIDE_COLOR: Record<Side, string> = {
   red:  '#ff4444',
 };
 
-async function postGoals(side: Side, goals: SideGoal[]) {
-  await fetch(`${API}/goals/${side}`, {
+// owner = a coalition ("blue"/"red") for coalition-wide goals, or a nation id
+async function postGoals(owner: string, goals: SideGoal[]) {
+  await fetch(`${API}/goals/${encodeURIComponent(owner)}`, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({ goals }),
@@ -40,12 +41,26 @@ export function GoalsPanel() {
   const goals    = useSimStore((s) => s.goals);
   const setGoals = useSimStore((s) => s.setGoals);
   const objectives = useSimStore((s) => s.objectives);
+  const nations  = useSimStore((s) => s.nations);
 
   const [activeSide, setActiveSide] = useState<Side>('blue');
   const [addType, setAddType] = useState<SideGoal['type']>('hold');
   const [addObjId, setAddObjId] = useState<string>('');
+  // '' = coalition-wide goals; otherwise a member nation id
+  const [owner, setOwner] = useState<string>('');
 
   const sideGoals = goals[activeSide] ?? [];
+  const members = Object.values(nations).filter((n) => n.coalition === activeSide).map((n) => n.id).sort();
+  const activeOwner = owner && members.includes(owner) ? owner : '';
+  const ownerGoals = sideGoals.filter((g) => (g.nation ?? '') === activeOwner);
+  const goalCount = (o: string) => sideGoals.filter((g) => (g.nation ?? '') === o).length;
+
+  // Replace this owner's goals; keep the rest of the coalition's merged list as-is.
+  const commit = async (updated: SideGoal[]) => {
+    const tagged = updated.map((g) => ({ ...g, nation: activeOwner || null }));
+    setGoals(activeSide, [...sideGoals.filter((g) => (g.nation ?? '') !== activeOwner), ...tagged]);
+    await postGoals(activeOwner || activeSide, tagged);
+  };
 
   const needsObjective = (t: SideGoal['type']) => t === 'hold' || t === 'capture' || t === 'patrol';
 
@@ -53,7 +68,7 @@ export function GoalsPanel() {
     const obj_id = needsObjective(addType) ? (addObjId || null) : null;
     const newGoal: SideGoal = {
       type: addType,
-      priority: sideGoals.length + 1,
+      priority: ownerGoals.length + 1,
       objective_id: obj_id,
       area_lat: null,
       area_lon: null,
@@ -61,27 +76,21 @@ export function GoalsPanel() {
       air_count: 0,
       naval_count: 0,
     };
-    const updated = [...sideGoals, newGoal];
-    setGoals(activeSide, updated);
-    await postGoals(activeSide, updated);
+    await commit([...ownerGoals, newGoal]);
     setAddObjId('');
   };
 
   const removeGoal = async (idx: number) => {
-    const updated = sideGoals
+    await commit(ownerGoals
       .filter((_, i) => i !== idx)
-      .map((g, i) => ({ ...g, priority: i + 1 }));
-    setGoals(activeSide, updated);
-    await postGoals(activeSide, updated);
+      .map((g, i) => ({ ...g, priority: i + 1 })));
   };
 
   const moveUp = async (idx: number) => {
     if (idx === 0) return;
-    const updated = [...sideGoals];
+    const updated = [...ownerGoals];
     [updated[idx - 1], updated[idx]] = [updated[idx], updated[idx - 1]];
-    const reprioritized = updated.map((g, i) => ({ ...g, priority: i + 1 }));
-    setGoals(activeSide, reprioritized);
-    await postGoals(activeSide, reprioritized);
+    await commit(updated.map((g, i) => ({ ...g, priority: i + 1 })));
   };
 
   const objName = (id: string | null) => {
@@ -114,14 +123,32 @@ export function GoalsPanel() {
         ))}
       </div>
 
+      {/* Goal owner: coalition-wide or a member nation. A nation's own units
+          fill its goals first; allies' idle units top up any remaining gap. */}
+      <div style={{ padding: '6px 10px', borderBottom: '1px solid #1e2e4a', display: 'flex', alignItems: 'center', gap: 8 }}>
+        <span style={{ color: '#4a6a8a', fontSize: 10, letterSpacing: 1 }}>OWNER</span>
+        <select
+          value={activeOwner}
+          onChange={(e) => setOwner(e.target.value)}
+          style={{ flex: 1, background: '#0a1020', border: '1px solid #1e3050', color: '#8aaac8', ...MONO, fontSize: 11, padding: '3px 6px', cursor: 'pointer' }}
+        >
+          <option value="">COALITION-WIDE ({goalCount('')})</option>
+          {members.map((n) => (
+            <option key={n} value={n}>{n.replace(/_/g, ' ').toUpperCase()} ({goalCount(n)})</option>
+          ))}
+        </select>
+      </div>
+
       {/* Goal list */}
       <div style={{ minHeight: 60 }}>
-        {sideGoals.length === 0 && (
+        {ownerGoals.length === 0 && (
           <div style={{ padding: '10px 12px', color: '#3a5a7a', fontSize: 11 }}>
-            No goals assigned — units will orbit or hold position.
+            {activeOwner
+              ? 'No goals for this nation — its units serve coalition-wide and allied goals.'
+              : 'No coalition-wide goals.'}
           </div>
         )}
-        {sideGoals.map((g, i) => (
+        {ownerGoals.map((g, i) => (
           <div key={i} style={{
             display: 'flex', alignItems: 'center', gap: 6,
             padding: '5px 10px', borderBottom: '1px solid #111e30',

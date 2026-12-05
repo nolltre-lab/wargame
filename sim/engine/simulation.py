@@ -16,7 +16,7 @@ from .combat import (
     missile_detection_range, compute_pk, FIRE_PK_THRESHOLD, effective_missile_pk,
 )
 from .fire_control import FireContext
-from .commander import Commander
+from .commander import Commander, SideGoal
 from .nation import NationRegistry
 from . import terrain
 
@@ -44,6 +44,10 @@ class SimulationEngine:
         # Nations and their coalition membership (Shared Foundation). unit.side
         # is derived from this; change sides only via set_nation_coalition().
         self.nations = NationRegistry()
+        # Goals keyed by owner: a coalition ("blue"/"red") for coalition-wide
+        # goals, or a nation id. Each coalition commander gets the merged view
+        # (own goals + member nations' goals) via _refresh_commander_goals().
+        self.goals_by_owner: Dict[str, List[SideGoal]] = {}
         # Countries not in any coalition — air units must route around their airspace
         self.neutral_countries: set = set()
         # Replenishment ceiling per objective (snapshot of its initial `stores`
@@ -174,9 +178,11 @@ class SimulationEngine:
         self.neutral_countries = self.nations.neutral()
 
         # Load side goals and initialise commanders
-        goals_data = data.get("goals", {})
-        for side in ("blue", "red"):
-            self.commanders[side].set_goals(goals_data.get(side, []))
+        # Keys of `goals` are coalitions (coalition-wide goals) or nation ids.
+        self.goals_by_owner = {}
+        for owner, raw in data.get("goals", {}).items():
+            self.update_goals(owner, raw)
+        self._refresh_commander_goals()
 
         # EMCON bootstrap: SAM/ground-intercept batteries start passive so they
         # don't immediately illuminate on scenario load — the EMCON AI activates
@@ -388,6 +394,7 @@ class SimulationEngine:
         self._recent_events.extend(mission_events)
 
         # Commander AI: re-evaluate goals and assign missions to available units
+        self._refresh_commander_goals()
         for commander in self.commanders.values():
             cmd_events = commander.evaluate(self.units, self.objectives, self.tick_count)
             for e in cmd_events:
@@ -978,11 +985,38 @@ class SimulationEngine:
             unit.airborne = True
         return True
 
-    def update_goals(self, side: str, goals: list) -> bool:
-        if side not in self.commanders:
+    def _goal_owner_key(self, owner: str) -> Optional[str]:
+        """Normalise a goal owner: a coalition name or a known nation id; None if invalid."""
+        key = owner.strip().lower()
+        if key in self.commanders:
+            return key
+        return key if self.nations.get(key) else None
+
+    def update_goals(self, owner: str, goals: list) -> bool:
+        """Replace all goals of one owner (coalition or nation)."""
+        key = self._goal_owner_key(owner)
+        if key is None:
             return False
-        self.commanders[side].set_goals(goals)
+        nation = None if key in self.commanders else key
+        parsed = []
+        for g in goals:
+            g = dict(g)
+            g["nation"] = nation
+            parsed.append(SideGoal(**g))
+        self.goals_by_owner[key] = parsed
+        self._refresh_commander_goals()
         return True
+
+    def goals_for_coalition(self, side: str) -> List[SideGoal]:
+        """Coalition-wide goals plus the goals of every current member nation."""
+        merged = list(self.goals_by_owner.get(side, []))
+        for nation_id in self.nations.members(side):
+            merged.extend(self.goals_by_owner.get(nation_id, []))
+        return merged
+
+    def _refresh_commander_goals(self) -> None:
+        for side, cmd in self.commanders.items():
+            cmd.set_goal_objects(self.goals_for_coalition(side))
 
     def clear_mission(self, unit_id: str) -> bool:
         unit = self.units.get(unit_id)
@@ -1036,8 +1070,8 @@ class SimulationEngine:
             "red_detected": list(self._detection_picture["red"]),
             "nations": self.nations.to_state(),
             "goals": {
-                side: [g.to_dict() for g in cmd.goals]
-                for side, cmd in self.commanders.items()
+                side: [g.to_dict() for g in self.goals_for_coalition(side)]
+                for side in self.commanders
             },
             "missiles": [m.model_dump() for m in self.missiles.values() if not m.intercepted],
             "blue_detected_missiles": list(self._missile_detection["blue"]),

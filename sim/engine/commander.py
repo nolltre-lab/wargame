@@ -35,6 +35,7 @@ class SideGoal:
     ground_count: Optional[int] = None  # None → use _DEFAULTS for this goal type
     air_count: Optional[int] = None
     naval_count: Optional[int] = None
+    nation: Optional[str] = None        # owning nation; None = coalition-wide goal (legacy)
 
     def effective_ground(self) -> int:
         return self.ground_count if self.ground_count is not None else _DEFAULTS.get(self.type, {}).get("ground_count", 0)
@@ -56,6 +57,7 @@ class SideGoal:
             "ground_count": self.effective_ground(),
             "air_count": self.effective_air(),
             "naval_count": self.effective_naval(),
+            "nation": self.nation,
         }
 
 
@@ -82,12 +84,27 @@ class Commander:
     def set_goals(self, raw: List[dict]) -> None:
         self.goals = [SideGoal(**g) for g in raw]
 
+    def set_goal_objects(self, goals: List[SideGoal]) -> None:
+        """Engine-supplied merged view: this coalition's own goals plus every
+        member nation's goals (rebuilt each evaluation, so goals follow a
+        nation that changes coalition)."""
+        self.goals = list(goals)
+
     # ── Goal–mission matching ─────────────────────────────────────────────────
 
     def _serves_goal(self, unit: Unit, goal: SideGoal) -> bool:
         """True if the unit's current mission is already contributing to this goal."""
         m = unit.mission
         if m is None or m.type == MissionType.RTB:
+            return False
+        # Ownership: a unit counts toward a nation's goal if it was assigned for
+        # that nation, or (no recorded owner) belongs to that nation. Toward a
+        # coalition-wide goal it counts unless it was assigned for a nation.
+        owner = m.goal_owner
+        if goal.nation is None:
+            if owner is not None and owner != self.side:
+                return False
+        elif not (owner == goal.nation or (owner is None and unit.nation == goal.nation)):
             return False
         t = goal.type
         uc = unit.unit_class
@@ -154,6 +171,14 @@ class Commander:
     def _make_mission(
         self, unit: Unit, goal: SideGoal, objectives: Dict[str, Objective]
     ) -> Optional[Mission]:
+        m = self._make_mission_inner(unit, goal, objectives)
+        if m is not None:
+            m.goal_owner = goal.nation or self.side
+        return m
+
+    def _make_mission_inner(
+        self, unit: Unit, goal: SideGoal, objectives: Dict[str, Objective]
+    ) -> Optional[Mission]:
         t = goal.type
         uc = unit.unit_class
 
@@ -207,81 +232,92 @@ class Commander:
         events: List[dict] = []
         friendly = [u for u in units.values() if u.side.value == self.side and not u.destroyed]
 
-        for goal in sorted(self.goals, key=lambda g: g.priority):
-            serving = [u for u in friendly if self._serves_goal(u, goal)]
-            ground_gap = goal.effective_ground() - sum(1 for u in serving if u.unit_class == UnitClass.GROUND)
-            air_gap    = goal.effective_air()    - sum(1 for u in serving if u.unit_class == UnitClass.AIR)
-            naval_gap  = goal.effective_naval()  - sum(1 for u in serving if u.unit_class == UnitClass.NAVAL)
+        # Two passes. Pass 1: coalition-wide goals draw from any member's units;
+        # a nation's goals draw only from that nation's own units (sovereign
+        # forces serve their own nation first). Pass 2: nation goals still
+        # short are topped up from allies' units with no duty of their own.
+        # Scenarios with only coalition goals never reach pass 2 (legacy behaviour).
+        for pass_no in (1, 2):
+            for goal in sorted(self.goals, key=lambda g: g.priority):
+                if pass_no == 2 and goal.nation is None:
+                    continue
+                serving = [u for u in friendly if self._serves_goal(u, goal)]
+                ground_gap = goal.effective_ground() - sum(1 for u in serving if u.unit_class == UnitClass.GROUND)
+                air_gap    = goal.effective_air()    - sum(1 for u in serving if u.unit_class == UnitClass.AIR)
+                naval_gap  = goal.effective_naval()  - sum(1 for u in serving if u.unit_class == UnitClass.NAVAL)
 
-            # Threat priority: when an enemy force is near the objective, send one
-            # extra air unit as emergency reinforcement even if the slot looks filled.
-            if self._objective_under_pressure(goal, units, objectives):
-                air_gap = max(air_gap, 1)
+                # Threat priority: when an enemy force is near the objective, send one
+                # extra air unit as emergency reinforcement even if the slot looks filled.
+                if pass_no == 1 and self._objective_under_pressure(goal, units, objectives):
+                    air_gap = max(air_gap, 1)
 
-            if ground_gap <= 0 and air_gap <= 0 and naval_gap <= 0:
-                continue
+                if ground_gap <= 0 and air_gap <= 0 and naval_gap <= 0:
+                    continue
 
-            # Distance reference for sorting candidates
-            ref_lat: Optional[float] = goal.area_lat
-            ref_lon: Optional[float] = goal.area_lon
-            if ref_lat is None and goal.objective_id:
-                obj = objectives.get(goal.objective_id)
-                if obj:
-                    ref_lat, ref_lon = obj.lat, obj.lon
+                # Distance reference for sorting candidates
+                ref_lat: Optional[float] = goal.area_lat
+                ref_lon: Optional[float] = goal.area_lon
+                if ref_lat is None and goal.objective_id:
+                    obj = objectives.get(goal.objective_id)
+                    if obj:
+                        ref_lat, ref_lon = obj.lat, obj.lon
 
-            def dist_to_ref(u: Unit) -> float:
-                if ref_lat is None:
-                    return 0.0
-                return haversine(u.lat, u.lon, ref_lat, ref_lon)
+                def dist_to_ref(u: Unit) -> float:
+                    if ref_lat is None:
+                        return 0.0
+                    return haversine(u.lat, u.lon, ref_lat, ref_lon)
 
-            # Units not already serving any goal — first pick goes to higher-priority goals
-            available = [u for u in friendly if self._is_reassignable(u) and not self._serves_any_goal(u)]
+                # Units not already serving any goal — first pick goes to higher-priority goals
+                available = [u for u in friendly if self._is_reassignable(u) and not self._serves_any_goal(u)]
+                if pass_no == 1 and goal.nation is not None:
+                    available = [u for u in available if u.nation == goal.nation]
 
-            obj_name: Optional[str] = None
-            if goal.objective_id:
-                obj_r = objectives.get(goal.objective_id)
-                if obj_r:
-                    obj_name = obj_r.name
+                obj_name: Optional[str] = None
+                if goal.objective_id:
+                    obj_r = objectives.get(goal.objective_id)
+                    if obj_r:
+                        obj_name = obj_r.name
 
-            def assign_class(uc: UnitClass, gap: int) -> None:
-                nonlocal available
-                if gap <= 0:
-                    return
-                candidates = sorted([u for u in available if u.unit_class == uc], key=dist_to_ref)
-                if uc == UnitClass.AIR:
-                    candidates = [u for u in candidates if u.airborne]
-                # Skip units that don't have enough fuel to reach the goal and RTB.
-                # RTB-capable aircraft need sufficient margin; others (ground, naval)
-                # don't burn fuel quickly enough to worry at this granularity.
-                if ref_lat is not None and uc == UnitClass.AIR:
-                    candidates = [
-                        u for u in candidates
-                        if u.fuel_pct >= _ai_module.fuel_roundtrip_pct(
-                            u, ref_lat, ref_lon, objectives
-                        )
-                    ]
-                for unit in candidates[:gap]:
-                    new_m = self._make_mission(unit, goal, objectives)
-                    if new_m is None:
-                        continue
-                    unit.mission = new_m
-                    unit.waypoints = []
-                    unit.speed = 0.0
-                    available = [u for u in available if u.id != unit.id]
-                    events.append({
-                        "type": "commander_assign",
-                        "unit_id": unit.id,
-                        "unit_name": unit.name,
-                        "mission": new_m.type.value,
-                        "goal_type": goal.type,
-                        "objective": obj_name or goal.type,
-                        "side": self.side,
-                        "tick": None,
-                    })
+                def assign_class(uc: UnitClass, gap: int) -> None:
+                    nonlocal available
+                    if gap <= 0:
+                        return
+                    candidates = sorted([u for u in available if u.unit_class == uc], key=dist_to_ref)
+                    if uc == UnitClass.AIR:
+                        candidates = [u for u in candidates if u.airborne]
+                    # Skip units that don't have enough fuel to reach the goal and RTB.
+                    # RTB-capable aircraft need sufficient margin; others (ground, naval)
+                    # don't burn fuel quickly enough to worry at this granularity.
+                    if ref_lat is not None and uc == UnitClass.AIR:
+                        candidates = [
+                            u for u in candidates
+                            if u.fuel_pct >= _ai_module.fuel_roundtrip_pct(
+                                u, ref_lat, ref_lon, objectives
+                            )
+                        ]
+                    for unit in candidates[:gap]:
+                        new_m = self._make_mission(unit, goal, objectives)
+                        if new_m is None:
+                            continue
+                        unit.mission = new_m
+                        unit.waypoints = []
+                        unit.speed = 0.0
+                        available = [u for u in available if u.id != unit.id]
+                        events.append({
+                            "type": "commander_assign",
+                            "unit_id": unit.id,
+                            "unit_name": unit.name,
+                            "mission": new_m.type.value,
+                            "goal_type": goal.type,
+                            "objective": obj_name or goal.type,
+                            "side": self.side,
+                            "nation": goal.nation,
+                            "tick": None,
+                        })
 
-            assign_class(UnitClass.GROUND, ground_gap)
-            assign_class(UnitClass.AIR, air_gap)
-            assign_class(UnitClass.NAVAL, naval_gap)
+                assign_class(UnitClass.GROUND, ground_gap)
+                assign_class(UnitClass.AIR, air_gap)
+                assign_class(UnitClass.NAVAL, naval_gap)
 
         # Suggest loadout for units in the selection window.
         # Commander picks based on highest-priority goal gap; player override (pending_loadout

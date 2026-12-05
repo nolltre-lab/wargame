@@ -35,6 +35,7 @@ class Mission(BaseModel):
     patrol_lat: Optional[float] = None    # area_patrol center
     patrol_lon: Optional[float] = None
     target_unit_id: Optional[str] = None  # escort target unit id
+    goal_owner: Optional[str] = None      # who the commander assigned this for: nation id, coalition ("blue"/"red"), or None (scenario/AI-reactive)
     status: MissionStatus = MissionStatus.EN_ROUTE
 
 

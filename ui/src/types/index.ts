@@ -162,6 +162,7 @@ export interface SideGoal {
   ground_count: number;
   air_count: number;
   naval_count: number;
+  nation?: string | null;   // owning nation; null/absent = coalition-wide goal
 }
 
 export interface SimState {

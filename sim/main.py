@@ -245,25 +245,22 @@ async def get_territories() -> dict:
 
 @app.get("/goals")
 async def get_goals() -> dict:
-    """Return current commander goals for both sides."""
-    return {
-        side: [g.to_dict() for g in cmd.goals]
-        for side, cmd in sim.commanders.items()
-    }
+    """Current goals per coalition (merged: coalition-wide + member nations', each tagged with `nation`)."""
+    return {side: [g.to_dict() for g in sim.goals_for_coalition(side)] for side in sim.commanders}
 
 
 class GoalsRequest(BaseModel):
     goals: list  # list of SideGoal dicts
 
 
-@app.post("/goals/{side}")
-async def set_goals(side: str, req: GoalsRequest) -> dict:
-    """Replace all goals for a side and broadcast updated state."""
-    if side not in ("blue", "red"):
-        raise HTTPException(status_code=400, detail="side must be 'blue' or 'red'")
-    sim.update_goals(side, req.goals)
+@app.post("/goals/{owner}")
+async def set_goals(owner: str, req: GoalsRequest) -> dict:
+    """Replace all goals of one owner: a coalition ("blue"/"red") or a nation id."""
+    if not sim.update_goals(owner, req.goals):
+        raise HTTPException(status_code=400, detail="owner must be 'blue', 'red' or a known nation id")
     await broadcast(sim.get_state())
-    return {"side": side, "goals": [g.to_dict() for g in sim.commanders[side].goals]}
+    key = owner.strip().lower()
+    return {"owner": key, "goals": [g.to_dict() for g in sim.goals_by_owner.get(key, [])]}
 
 
 class LoadoutRequest(BaseModel):
