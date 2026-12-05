@@ -88,6 +88,8 @@ const NATO_ATTRS: Record<string, { dimension: string; function_id: string; echel
   a50u:              { dimension: 'A', function_id: 'WA',   echelon: '-' },
   a100_premier:      { dimension: 'A', function_id: 'WA',   echelon: '-' },
   p8a_poseidon:      { dimension: 'A', function_id: 'WMS',  echelon: '-' },
+  c130j_transport:   { dimension: 'A', function_id: 'MFC',  echelon: '-' },
+  il76md_transport:  { dimension: 'A', function_id: 'MFC',  echelon: '-' },
   il38n:             { dimension: 'A', function_id: 'WMS',  echelon: '-' },
   // ── GROUND (G) ─────────────────────────────────────────────────────────
   challenger2:       { dimension: 'G', function_id: 'UCA',  echelon: 'F' },
@@ -132,6 +134,10 @@ const NATO_ATTRS: Record<string, { dimension: string; function_id: string; echel
   karakurt_corvette: { dimension: 'S', function_id: 'CLFF', echelon: '-' },
   pohjanmaa_corvette:{ dimension: 'S', function_id: 'CLFF', echelon: '-' },
   merchant_vessel:   { dimension: 'S', function_id: 'MTO',  echelon: '-' },
+  cb90_squadron:     { dimension: 'S', function_id: 'CALC', echelon: '-' },
+  roro_ferry:        { dimension: 'S', function_id: 'MTO',  echelon: '-' },
+  lpd_rotterdam:     { dimension: 'S', function_id: 'CALS', echelon: '-' },
+  ropucha_lst:       { dimension: 'S', function_id: 'CALS', echelon: '-' },
   // ── SUBSURFACE (U) ─────────────────────────────────────────────────────
   gotland_sub:       { dimension: 'U', function_id: 'CSS',  echelon: '-' },
   a26_sub:           { dimension: 'U', function_id: 'CSS',  echelon: '-' },
@@ -148,6 +154,13 @@ const AFFIL: Record<string, string> = { blue: 'F', red: 'H', neutral: 'N' };
  * This is the single source of truth for map rendering — scenarios
  * no longer need to store a correct SIDC; this always overrides.
  */
+/** Generic symbol for a contact whose type isn't identified: dimension only. */
+export function sidcGeneric(domain: string, side: 'blue' | 'red' | 'neutral'): string {
+  const affil = AFFIL[side] ?? 'U';
+  const dim = domain === 'air' ? 'A' : domain === 'sea_surface' ? 'S' : domain === 'subsurface' ? 'U' : 'G';
+  return `S${affil}${dim}P-----------`;
+}
+
 export function sidcForUnit(unitType: string, side: 'blue' | 'red' | 'neutral'): string {
   const affil   = AFFIL[side] ?? 'U';
   const attrs   = NATO_ATTRS[unitType] ?? { dimension: 'G', function_id: 'UCI', echelon: '-' };

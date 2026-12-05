@@ -20,6 +20,7 @@ from .commander import Commander, SideGoal
 from .nation import NationRegistry
 from .relations import RelationsModel
 from . import transport
+from .intel import IntelPicture
 from . import terrain
 
 
@@ -31,6 +32,8 @@ class SimulationEngine:
         # Ground battalions aboard a transport (engine/transport.py). Kept out of
         # self.units so combat, detection and capture ignore them while in transit.
         self.embarked: Dict[str, Unit] = {}
+        # Per-side intelligence picture (tracks with age/uncertainty/ID level)
+        self.intel = IntelPicture()
         self.sim_time: datetime = datetime.utcnow()
         self.tick_duration: float = 60.0
         self.speed_multiplier: float = 1.0
@@ -169,6 +172,7 @@ class SimulationEngine:
             units[unit.id] = unit
         self.units = units
         self.embarked = {}
+        self.intel.reset()
 
         # Apply coalition assignments: objectives whose controlling_side is still
         # null get a side from the scenario's coalitions map (country → side).
@@ -344,6 +348,7 @@ class SimulationEngine:
 
     def tick(self) -> None:
         self._detection_picture = build_detection_picture(self.units)
+        self.intel.update(self.units, self.tick_count, self.tick_duration)
 
         # Pre-tick inbound survival: ∏(1−pk_i) per target for missiles already in flight.
         # This snapshot is visible to ALL units (they can observe launches by radio or visual).
@@ -1117,6 +1122,11 @@ class SimulationEngine:
             "units": unit_states,
             "objectives": [self._objective_state(o) for o in self.objectives.values()],
             "events": self._recent_events,
+            "intel": {
+                # tick_count has already advanced past the tick the picture was built in
+                side: self.intel.to_state(side, max(0, self.tick_count - 1), self.tick_duration)
+                for side in ("blue", "red")
+            },
             "blue_detected": list(self._detection_picture["blue"]),
             "red_detected": list(self._detection_picture["red"]),
             "map": terrain.current_map,

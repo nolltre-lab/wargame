@@ -177,6 +177,27 @@ export interface SideGoal {
   nation?: string | null;   // owning nation; null/absent = coalition-wide goal
 }
 
+/** One side's knowledge of an enemy unit (engine/intel.py) */
+export interface IntelTrack {
+  target_id: string;
+  domain: 'air' | 'ground' | 'sea_surface' | 'subsurface';
+  lat: number;
+  lon: number;
+  heading: number;
+  speed_kmh: number;
+  last_seen_tick: number;
+  first_seen_tick: number;
+  source: 'radar' | 'esm' | 'sonar' | string;
+  id_level: 'contact' | 'class' | 'type';
+  unit_class: UnitClass | null;
+  unit_type: string | null;
+  class_label: string | null;
+  destroyed: boolean;
+  age_min: number;
+  live: boolean;
+  uncertainty_km: number;
+}
+
 export interface SimState {
   sim_time: string;
   tick: number;
@@ -188,6 +209,7 @@ export interface SimState {
   red_detected: string[];
   goals: { blue: SideGoal[]; red: SideGoal[] };
   nations: Record<string, Nation>;
+  intel: { blue: IntelTrack[]; red: IntelTrack[] };
   missiles: SimMissile[];
   blue_detected_missiles: string[];
   red_detected_missiles: string[];

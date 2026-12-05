@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { useSimStore } from '../store/simStore';
-import type { MissionType, UnitTypeInfo, WsOutMessage } from '../types';
+import type { MissionType, UnitTypeInfo, WsOutMessage, IntelTrack } from '../types';
 import { WeaponChips } from './WeaponChips';
 
 const SIDE_COLOR = { blue: '#4488ff', red: '#ff4444' };
@@ -51,6 +51,45 @@ function Bar({
   );
 }
 
+const ID_LABELS: Record<string, string> = {
+  contact: 'CONTACT (domain only)', class: 'CLASSIFIED', type: 'IDENTIFIED',
+};
+const DOMAIN_LABELS: Record<string, string> = {
+  air: 'air', sea_surface: 'surface', subsurface: 'subsurface', ground: 'ground',
+};
+
+/** What the viewing side knows about an enemy unit — its intel track, not the truth. */
+function TrackInfo({ track, side }: { track: IntelTrack | null; side: 'blue' | 'red' }) {
+  const color = SIDE_COLOR[side];
+  if (!track) {
+    return <div style={{ color: '#3a5a7a', fontSize: 11 }}>No track — this contact is not in your picture.</div>;
+  }
+  const name = track.id_level === 'type' && track.unit_type
+    ? track.unit_type.toUpperCase()
+    : track.id_level === 'class' ? `Unidentified ${track.class_label ?? DOMAIN_LABELS[track.domain]}`
+    : `Unknown ${DOMAIN_LABELS[track.domain]} contact`;
+  const row = (k: string, v: string, c = '#c8d8f0') => (
+    <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: 11, marginBottom: 2 }}>
+      <span style={{ color: '#4a6a8a' }}>{k}</span><span style={{ color: c }}>{v}</span>
+    </div>
+  );
+  return (
+    <>
+      <div style={{ color: track.destroyed ? '#666' : color, fontWeight: 'bold', marginBottom: 6 }}>
+        [TRACK] {name}
+        {track.destroyed && <span style={{ color: '#cc3322', marginLeft: 8 }}>DESTROYED</span>}
+      </div>
+      {row('STATUS', track.live ? 'LIVE' : `STALE · ${track.age_min < 60 ? `${Math.round(track.age_min)} min` : `${(track.age_min / 60).toFixed(1)} h`}`,
+        track.live ? '#44dd77' : '#ddaa44')}
+      {row('IDENTIFICATION', ID_LABELS[track.id_level] ?? track.id_level)}
+      {row('SOURCE', track.source.toUpperCase())}
+      {row('POSITION ±', `${track.uncertainty_km.toFixed(1)} km`)}
+      {row('LAST SPEED', `${Math.round(track.speed_kmh)} km/h`)}
+      {row('LAST HEADING', `${Math.round(track.heading)}°`)}
+    </>
+  );
+}
+
 export function UnitPanel({ onSend }: UnitPanelProps) {
   const unit = useSimStore((s) => s.getSelectedUnit());
   const objectives = useSimStore((s) => s.objectives);
@@ -59,6 +98,12 @@ export function UnitPanel({ onSend }: UnitPanelProps) {
   const running = useSimStore((s) => s.running);
   const tick = useSimStore((s) => s.tick);
   const getObjective = useSimStore((s) => s.getObjective);
+  const perspective = useSimStore((s) => s.perspective);
+  const intel = useSimStore((s) => s.intel);
+  // In a side's perspective, an enemy unit shows only that side's track of it
+  const viewingEnemy = !!unit && perspective !== 'god' && unit.side !== perspective;
+  const enemyTrack = viewingEnemy
+    ? (intel[perspective as 'blue' | 'red']?.find(t => t.target_id === unit!.id) ?? null) : null;
 
   const [missionType, setMissionType] = useState<MissionType>('secure');
   const [objectiveId, setObjectiveId] = useState<string>('');
@@ -175,7 +220,9 @@ export function UnitPanel({ onSend }: UnitPanelProps) {
         </div>
       </div>
 
-      {unit ? (
+      {viewingEnemy ? (
+        <TrackInfo track={enemyTrack} side={unit!.side} />
+      ) : unit ? (
         <>
           <div style={{ color: unit.destroyed ? '#666' : SIDE_COLOR[unit.side], fontWeight: 'bold', marginBottom: 6 }}>
             [{unit.side.toUpperCase()}] {unit.name}

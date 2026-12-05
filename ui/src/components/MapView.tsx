@@ -2,12 +2,12 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import maplibregl from 'maplibre-gl';
 import 'maplibre-gl/dist/maplibre-gl.css';
 import { useSimStore } from '../store/simStore';
-import type { Unit, Objective, RingToggles, SimMissile } from '../types';
+import type { Unit, Objective, RingToggles, SimMissile, IntelTrack } from '../types';
 import {
   circlePolygon, conePolygon, lineFeature,
   emptyFC, type RingFeature, type LineFeature,
 } from '../lib/geo';
-import { loadSidcImage, sidcForUnit } from '../lib/milsymbol';
+import { loadSidcImage, sidcForUnit, sidcGeneric } from '../lib/milsymbol';
 import { addFictionalLandLayers, useFictionalLand } from '../lib/fictionalMap';
 
 const MAP_STYLE = 'https://demotiles.maplibre.org/style.json';
@@ -81,7 +81,17 @@ function weaponRings(
   return md({ type: 'FeatureCollection', features: feats });
 }
 
-function unitFC(units: Unit[]): MapData {
+/** A unit as displayed: own units as-is; enemy units built from the viewing
+ *  side's intel track (symbol by ID level, ghosts for stale tracks). */
+type DisplayUnit = Unit & { _sidc?: string; _ghost?: boolean; _ageMin?: number; _uncKm?: number };
+
+const sidcOf = (u: DisplayUnit) => u._sidc ?? sidcForUnit(u.unit_type, u.side);
+
+function ageLabel(min: number): string {
+  return min < 60 ? `${Math.round(min)}m` : `${(min / 60).toFixed(1)}h`;
+}
+
+function unitFC(units: DisplayUnit[]): MapData {
   return md({
     type: 'FeatureCollection',
     features: units.map(u => ({
@@ -89,11 +99,48 @@ function unitFC(units: Unit[]): MapData {
       geometry: { type: 'Point', coordinates: [u.lon, u.lat] },
       properties: {
         id: u.id, name: u.name, side: u.side,
-        icon_id: `ms-${sidcForUnit(u.unit_type, u.side)}`,
+        icon_id: `ms-${sidcOf(u)}`,
         destroyed: u.destroyed,
+        ghost: !!u._ghost,
+        age_label: u._ghost && u._ageMin !== undefined ? ageLabel(u._ageMin) : '',
       },
     })),
   });
+}
+
+/** Dashed position-uncertainty rings around stale tracks */
+function uncertaintyFC(units: DisplayUnit[]): MapData {
+  const feats = units
+    .filter(u => u._ghost && !u.destroyed && (u._uncKm ?? 0) > 1)
+    .map(u => {
+      const f = circlePolygon(u.lat, u.lon, u._uncKm!);
+      f.properties = { ...f.properties, side: u.side };
+      return f;
+    });
+  return md({ type: 'FeatureCollection', features: feats });
+}
+
+const CLASS_NAMES: Record<string, string> = { air: 'air', sea_surface: 'surface', subsurface: 'subsurface', ground: 'ground' };
+
+/** Build the display unit for one track of the viewing side. */
+function trackToUnit(tr: IntelTrack, real: Unit | undefined, enemySide: 'blue' | 'red'): DisplayUnit {
+  const typed = tr.id_level === 'type' && !!tr.unit_type;
+  const sidc = typed ? sidcForUnit(tr.unit_type!, enemySide) : sidcGeneric(tr.domain, enemySide);
+  const label = typed && real ? real.name
+    : tr.id_level === 'class' ? `Unidentified ${tr.class_label ?? CLASS_NAMES[tr.domain]}`
+    : `Unknown ${CLASS_NAMES[tr.domain] ?? ''} contact`;
+  // Live + type-identified: the true unit (as before). Otherwise only what the
+  // track says — no sensor/weapon info for an unidentified or stale contact.
+  if (tr.live && typed && real) return { ...real, _sidc: sidc };
+  const base = real ?? ({} as Unit);
+  return {
+    ...base,
+    id: tr.target_id, name: label, side: enemySide,
+    lat: tr.lat, lon: tr.lon, heading: tr.heading,
+    destroyed: tr.destroyed,
+    sensor_km: 0, weapon_km: 0, weapons: [], emcon: false,
+    _sidc: sidc, _ghost: !tr.live, _ageMin: tr.age_min, _uncKm: tr.uncertainty_km,
+  };
 }
 
 function selectedFC(units: Unit[], sel: string | null): MapData {
@@ -291,8 +338,7 @@ export function MapView({ rings }: MapViewProps) {
 
   const allUnits = useSimStore(s => s.units);
   const perspective = useSimStore(s => s.perspective);
-  const blueDetected = useSimStore(s => s.blue_detected);
-  const redDetected = useSimStore(s => s.red_detected);
+  const intel = useSimStore(s => s.intel);
   const blueDetectedMissiles = useSimStore(s => s.blue_detected_missiles);
   const redDetectedMissiles = useSimStore(s => s.red_detected_missiles);
   const allMissiles = useSimStore(s => s.missiles);
@@ -319,14 +365,19 @@ export function MapView({ rings }: MapViewProps) {
   useFictionalLand(mapRef.current, mapReady, mapId, API, true);
 
   // Apply fog-of-war perspective filter for units
-  const units = useMemo(() => {
+  const units = useMemo((): DisplayUnit[] => {
     // Battalions aboard a transport are off the map (shown in the transport's panel)
     const onMap = allUnits.filter(u => !u.embarked_on);
     if (perspective === 'god') return onMap;
+    // Side perspective: own units + the side's intel picture of the enemy
+    // (live contacts, and stale tracks as ghosts with an uncertainty ring).
     const mySide = perspective;
-    const detectedSet = new Set(perspective === 'blue' ? blueDetected : redDetected);
-    return onMap.filter(u => u.side === mySide || detectedSet.has(u.id));
-  }, [allUnits, perspective, blueDetected, redDetected]);
+    const enemySide = mySide === 'blue' ? 'red' : 'blue';
+    const byId = new Map(allUnits.map(u => [u.id, u]));
+    const own = onMap.filter(u => u.side === mySide);
+    const enemies = (intel[mySide] ?? []).map(tr => trackToUnit(tr, byId.get(tr.target_id), enemySide));
+    return [...own, ...enemies];
+  }, [allUnits, perspective, intel]);
 
   // Apply fog-of-war perspective filter for missiles
   const missiles = useMemo(() => {
@@ -463,6 +514,14 @@ export function MapView({ rings }: MapViewProps) {
           'circle-stroke-color': '#00ffff', 'circle-stroke-width': 2,
           'circle-stroke-opacity': 0.85 } });
 
+      // Intel: position-uncertainty rings around stale enemy tracks
+      src('intel-unc');
+      lay({ id: 'intel-unc-fill', type: 'fill', source: 'intel-unc',
+        paint: { 'fill-color': ['case', ['==', ['get', 'side'], 'blue'], '#4488ff', '#ff4444'], 'fill-opacity': 0.05 } });
+      lay({ id: 'intel-unc-line', type: 'line', source: 'intel-unc',
+        paint: { 'line-color': ['case', ['==', ['get', 'side'], 'blue'], '#4488ff', '#ff4444'],
+          'line-width': 1, 'line-opacity': 0.6, 'line-dasharray': [2, 3] } });
+
       // Unit icons (symbol layer — coordinate system identical to rings)
       src('units');
       lay({ id: 'unit-symbols', type: 'symbol', source: 'units',
@@ -474,8 +533,21 @@ export function MapView({ rings }: MapViewProps) {
           'icon-anchor': 'center',
         },
         paint: {
-          'icon-opacity': ['case', ['get', 'destroyed'], 0.3, 1.0],
+          'icon-opacity': ['case', ['get', 'destroyed'], 0.3, ['get', 'ghost'], 0.45, 1.0],
         },
+      } as maplibregl.LayerSpecification);
+
+      // Age label under stale (ghost) enemy tracks
+      lay({ id: 'unit-age', type: 'symbol', source: 'units',
+        filter: ['==', ['get', 'ghost'], true],
+        layout: {
+          'text-field': ['get', 'age_label'],
+          'text-size': 10,
+          'text-offset': [0, 1.8],
+          'text-allow-overlap': true,
+          'text-ignore-placement': true,
+        },
+        paint: { 'text-color': '#ffaaaa', 'text-halo-color': '#000', 'text-halo-width': 1.2 },
       } as maplibregl.LayerSpecification);
 
       // ✕ overlay for destroyed units
@@ -556,7 +628,7 @@ export function MapView({ rings }: MapViewProps) {
     const map = mapRef.current;
     if (!mapReady || !map || units.length === 0) return;
     const dpr = Math.ceil(window.devicePixelRatio || 1);
-    const needLoad = [...new Set(units.map(u => sidcForUnit(u.unit_type, u.side)))].filter(s => !loadedRef.current.has(s));
+    const needLoad = [...new Set(units.map(sidcOf))].filter(s => !loadedRef.current.has(s));
     if (needLoad.length === 0) return;
     Promise.all(
       needLoad.map(sidc =>
@@ -618,6 +690,7 @@ export function MapView({ rings }: MapViewProps) {
     const sd = (id: string, data: MapData) =>
       (map.getSource(id) as maplibregl.GeoJSONSource)?.setData(data);
     sd('units', unitFC(units));
+    sd('intel-unc', uncertaintyFC(units));
     sd('sel-unit', selectedFC(units, selectedUnitId));
     sd('missile-head', missileHeadFC(missiles));
     sd('missile-trail', missileTrailFC(missiles));
