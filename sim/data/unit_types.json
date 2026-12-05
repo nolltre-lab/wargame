@@ -3453,6 +3453,206 @@
       "echelon": "-"
     }
   },
+  "mq9b_seaguardian": {
+    "display_name": "MQ-9B SeaGuardian (MALE UAV)",
+    "unit_class": "air",
+    "sensor_arc_deg": 360,
+    "weapon_km": 0,
+    "attack_per_tick": 0,
+    "valid_targets": [],
+    "fuel_idle_per_tick": 0.01,
+    "rearm_ticks": 60,
+    "data_link": true,
+    "is_surveillance": true,
+    "loadout_presets": {
+      "standard": {
+        "label": "ISR (unarmed)",
+        "magazines": {}
+      }
+    },
+    "sensor_km": 300,
+    "default_hp": 20,
+    "max_speed_kmh": 390,
+    "cruise_speed_kmh": 300,
+    "cruise_fuel_factor": 0.5,
+    "altitude_m": 9000,
+    "rcs": 1.0,
+    "fuel_burn_per_tick": 0.08,
+    "expendable": true,
+    "air_class": "uav_male",
+    "notes": "General Atomics MQ-9B: ~30+ h endurance, SeaVue multi-mode maritime radar (~300 km vs ships), EO/IR, SAR/GMTI. Uncrewed and cheap relative to an AEW, so it is sent closer to threats and does not flee like crewed surveillance. Can be armed (not modelled here; see A3 UCAVs). Operators: USA, UK (Protector), Poland, Denmark (ordered).",
+    "nato": {
+      "dimension": "A",
+      "function_id": "MFQ",
+      "echelon": "-"
+    }
+  },
+  "rq4b_global_hawk": {
+    "display_name": "RQ-4B Global Hawk / MQ-4C Triton (HALE UAV)",
+    "unit_class": "air",
+    "sensor_arc_deg": 360,
+    "weapon_km": 0,
+    "attack_per_tick": 0,
+    "valid_targets": [],
+    "fuel_idle_per_tick": 0.01,
+    "rearm_ticks": 60,
+    "data_link": true,
+    "is_surveillance": true,
+    "loadout_presets": {
+      "standard": {
+        "label": "ISR (unarmed)",
+        "magazines": {}
+      }
+    },
+    "sensor_km": 400,
+    "default_hp": 25,
+    "max_speed_kmh": 630,
+    "cruise_speed_kmh": 575,
+    "cruise_fuel_factor": 0.5,
+    "altitude_m": 17000,
+    "rcs": 3.0,
+    "fuel_burn_per_tick": 0.06,
+    "expendable": true,
+    "air_class": "uav_hale",
+    "notes": "Northrop Grumman RQ-4B / MQ-4C: ~30 h endurance at ~17 km altitude; wide-area maritime and ground surveillance (MFAS / MP-RTIP). Huge radar horizon from altitude. Uncrewed, unarmed. Operators: USA, NATO AGS (Sigonella), Australia.",
+    "nato": {
+      "dimension": "A",
+      "function_id": "MFQ",
+      "echelon": "-"
+    }
+  },
+  "orion_uav": {
+    "display_name": "Kronshtadt Orion (MALE UAV, Russia)",
+    "unit_class": "air",
+    "sensor_arc_deg": 360,
+    "weapon_km": 0,
+    "attack_per_tick": 0,
+    "valid_targets": [],
+    "fuel_idle_per_tick": 0.01,
+    "rearm_ticks": 60,
+    "data_link": true,
+    "is_surveillance": true,
+    "loadout_presets": {
+      "standard": {
+        "label": "ISR (unarmed)",
+        "magazines": {}
+      }
+    },
+    "sensor_km": 120,
+    "default_hp": 18,
+    "max_speed_kmh": 200,
+    "cruise_speed_kmh": 120,
+    "cruise_fuel_factor": 0.5,
+    "altitude_m": 7500,
+    "rcs": 1.0,
+    "fuel_burn_per_tick": 0.06,
+    "expendable": true,
+    "air_class": "uav_male",
+    "notes": "Kronshtadt Orion (Inokhodets): ~24 h endurance, EO/IR + SAR, slow (~120 km/h cruise). Russia's main MALE ISR drone; armed variants exist (not modelled). Shorter-range sensors than MQ-9B.",
+    "nato": {
+      "dimension": "A",
+      "function_id": "MFQ",
+      "echelon": "-"
+    }
+  },
+  "rc135w_rivet_joint": {
+    "display_name": "RC-135W Rivet Joint (SIGINT)",
+    "unit_class": "air",
+    "sensor_arc_deg": 360,
+    "weapon_km": 0,
+    "attack_per_tick": 0,
+    "valid_targets": [],
+    "fuel_idle_per_tick": 0.01,
+    "rearm_ticks": 60,
+    "data_link": true,
+    "is_surveillance": true,
+    "loadout_presets": {
+      "standard": {
+        "label": "ISR (unarmed)",
+        "magazines": {}
+      }
+    },
+    "sensor_km": 60,
+    "sigint_km": 500,
+    "default_hp": 45,
+    "max_speed_kmh": 800,
+    "cruise_speed_kmh": 750,
+    "cruise_fuel_factor": 0.5,
+    "altitude_m": 10500,
+    "rcs": 100.0,
+    "fuel_burn_per_tick": 0.9,
+    "air_class": "sigint",
+    "notes": "Boeing RC-135W: airborne SIGINT/ELINT, passively locates and identifies emitters (radars, comms) out to several hundred km from high altitude. Own radar is navigation only. Crewed, flees threats. Operators: USA, UK (Airseeker).",
+    "nato": {
+      "dimension": "A",
+      "function_id": "MFR",
+      "echelon": "-"
+    }
+  },
+  "il20m_coot": {
+    "display_name": "Il-20M Coot-A (SIGINT, Russia)",
+    "unit_class": "air",
+    "sensor_arc_deg": 360,
+    "weapon_km": 0,
+    "attack_per_tick": 0,
+    "valid_targets": [],
+    "fuel_idle_per_tick": 0.01,
+    "rearm_ticks": 60,
+    "data_link": true,
+    "is_surveillance": true,
+    "loadout_presets": {
+      "standard": {
+        "label": "ISR (unarmed)",
+        "magazines": {}
+      }
+    },
+    "sensor_km": 60,
+    "sigint_km": 400,
+    "default_hp": 40,
+    "max_speed_kmh": 650,
+    "cruise_speed_kmh": 600,
+    "cruise_fuel_factor": 0.5,
+    "altitude_m": 8000,
+    "rcs": 60.0,
+    "fuel_burn_per_tick": 0.8,
+    "air_class": "sigint",
+    "notes": "Ilyushin Il-20M: ELINT/COMINT and side-looking radar; routinely flies Baltic SIGINT sorties from Kaliningrad and Pskov. Crewed, flees threats.",
+    "nato": {
+      "dimension": "A",
+      "function_id": "MFR",
+      "echelon": "-"
+    }
+  },
+  "sigint_station": {
+    "display_name": "Ground SIGINT/ESM Station",
+    "unit_class": "ground",
+    "sensor_km": 0,
+    "sigint_km": 250,
+    "weapon_km": 0,
+    "attack_per_tick": 0,
+    "default_hp": 60,
+    "max_speed_kmh": 0,
+    "altitude_m": 40,
+    "rcs": 20.0,
+    "valid_targets": [],
+    "fuel_burn_per_tick": 0.0,
+    "fuel_idle_per_tick": 0.0,
+    "rearm_ticks": 30,
+    "data_link": true,
+    "loadout_presets": {
+      "standard": {
+        "label": "Passive SIGINT (unarmed)",
+        "magazines": {}
+      }
+    },
+    "notes": "Fixed or semi-mobile ground ESM/SIGINT site on a mast or hill (e.g. FRA/coastal ESM stations, Russian Murmansk-BN class sites). Passively locates emitters to the radar horizon from 40 m; no radar of its own.",
+    "ground_class": "fixed",
+    "nato": {
+      "dimension": "G",
+      "function_id": "UUE",
+      "echelon": "-"
+    }
+  },
   "weapon_library": {
     "meteor": {
       "label": "Meteor BVRAAM",

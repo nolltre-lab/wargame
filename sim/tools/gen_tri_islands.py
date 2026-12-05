@@ -212,6 +212,8 @@ def main() -> None:
     units = [
         unit("aur_jas39e_1", "1 Sqn JAS-39E", "aurelia", "blue", "air", "jas39e", at("aur_ab_main"), base="aur_ab_main"),
         unit("aur_f16_1", "2 Sqn F-16C", "aurelia", "blue", "air", "f16c", at("aur_ab_north"), base="aur_ab_north"),
+        unit("aur_mq9_1", "ISR Drone (MQ-9B)", "aurelia", "blue", "air", "mq9b_seaguardian", at("aur_ab_main"), base="aur_ab_main"),
+        unit("aur_sigint_1", "Coastal SIGINT Station", "aurelia", "blue", "ground", "sigint_station", at("aur_capital", 0.06, -0.05)),
         unit("aur_patriot_1", "1 Patriot Bn", "aurelia", "blue", "ground", "patriot_pac3", at("aur_capital", -0.08, -0.1)),
         unit("aur_visby_1", "HSwMS-class Corvette", "aurelia", "blue", "naval", "visby_corvette",
              coastal_point(A, C["aurelia"], -6, -12), base="aur_port"),
@@ -229,6 +231,8 @@ def main() -> None:
              at("aur_ab_main"), airborne=False, base="aur_ab_main"),
         unit("bor_su35_1", "1 GIAP (Su-35S)", "borvia", "red", "air", "su35s", at("bor_ab_main"), base="bor_ab_main"),
         unit("bor_mig29_1", "2 IAP (MiG-29S)", "borvia", "red", "air", "mig29s", at("bor_ab_south"), base="bor_ab_south"),
+        unit("bor_orion_1", "ISR Drone (Orion)", "borvia", "red", "air", "orion_uav", at("bor_ab_main"), base="bor_ab_main"),
+        unit("bor_il20_1", "SIGINT Flight (Il-20M)", "borvia", "red", "air", "il20m_coot", at("bor_ab_main"), base="bor_ab_main"),
         unit("bor_s400_1", "S-400 Bty", "borvia", "red", "ground", "s400_battery", at("bor_capital", 0.08, 0.1)),
         unit("bor_karakurt_1", "Karakurt Corvette", "borvia", "red", "naval", "karakurt_corvette",
              coastal_point(B, C["borvia"], 188, -12), base="bor_port"),
@@ -263,6 +267,7 @@ def main() -> None:
         "goals": {
             "aurelia": [
                 {"type": "hold", "objective_id": "aur_capital", "priority": 1, "ground_count": 1, "air_count": 1},
+                {"type": "surveil", "objective_id": "strait_south", "priority": 1, "air_count": 1},
                 {"type": "patrol", "objective_id": "strait_south", "priority": 2, "air_count": 1, "naval_count": 1},
                 {"type": "hold", "objective_id": "aur_ab_main", "priority": 3, "ground_count": 1, "air_count": 0},
                 # staged invasion: light marines seize the port (CB90 lands anywhere) ...
@@ -273,6 +278,7 @@ def main() -> None:
             "borvia": [
                 {"type": "strike", "objective_id": "aur_port", "priority": 1, "air_count": 1, "naval_count": 1},
                 {"type": "intercept", "priority": 2, "air_count": 1},
+                {"type": "surveil", "objective_id": "strait_south", "priority": 1, "air_count": 2},
                 {"type": "hold", "objective_id": "bor_capital", "priority": 3, "ground_count": 1, "air_count": 0},
                 # cross-water: VDV air assault (paradrop) or LST landing
                 {"type": "capture", "objective_id": "aur_ab_north", "priority": 4, "ground_count": 1, "air_count": 0},

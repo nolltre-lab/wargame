@@ -16,6 +16,7 @@ REEVAL_INTERVAL = 5  # ticks between commander re-evaluations
 # Enemy unit within this km of a goal's objective counts as "under pressure".
 # When an objective is under pressure the commander adds 1 extra air slot.
 OBJECTIVE_PRESSURE_RADIUS_KM = 80.0
+PRESSURE_TRACK_MAX_AGE_MIN = 60.0
 
 # Default unit allocations when the goal spec omits a count.
 _DEFAULTS: Dict[str, Dict[str, int]] = {
@@ -24,12 +25,19 @@ _DEFAULTS: Dict[str, Dict[str, int]] = {
     "intercept": {"ground_count": 0, "air_count": 2, "naval_count": 0},
     "patrol":    {"ground_count": 0, "air_count": 2, "naval_count": 1},
     "strike":    {"ground_count": 0, "air_count": 2, "naval_count": 1},
+    # ISR coverage over an objective/area — filled only by surveillance assets
+    # (AEW, MPA, SIGINT aircraft, ISR drones), which are kept out of every other goal.
+    "surveil":   {"ground_count": 0, "air_count": 1, "naval_count": 0},
 }
+
+
+def _is_isr(unit: Unit) -> bool:
+    return bool(UNIT_TYPE_LIB.get(unit.unit_type, {}).get("is_surveillance", False))
 
 
 @dataclass
 class SideGoal:
-    type: str                       # "hold" | "capture" | "intercept" | "patrol" | "strike"
+    type: str                       # "hold" | "capture" | "intercept" | "patrol" | "strike" | "surveil"
     priority: int = 1
     objective_id: Optional[str] = None
     area_lat: Optional[float] = None
@@ -82,6 +90,11 @@ class Commander:
     def __init__(self, side: str) -> None:
         self.side = side
         self.goals: List[SideGoal] = []
+        # This side's intel picture (engine/intel.py), set by the engine before
+        # each evaluation; None = use ground truth (standalone/tests).
+        self.tracks: Optional[dict] = None
+        self.tick: int = 0
+        self.tick_s: float = 60.0
 
     def set_goals(self, raw: List[dict]) -> None:
         self.goals = [SideGoal(**g) for g in raw]
@@ -126,6 +139,8 @@ class Commander:
                 return m.type == MissionType.INTERCEPT
         elif t == "patrol":
             return m.type in (MissionType.AREA_PATROL, MissionType.ESCORT)
+        elif t == "surveil":
+            return uc == UnitClass.AIR and _is_isr(unit) and m.type in (MissionType.AREA_PATROL, MissionType.PATROL)
         elif t == "strike":
             if uc == UnitClass.AIR:
                 return m.type == MissionType.INTERCEPT
@@ -140,14 +155,24 @@ class Commander:
         objectives: Dict[str, Objective],
     ) -> bool:
         """
-        True when an enemy unit is within OBJECTIVE_PRESSURE_RADIUS_KM of this
+        True when a known enemy is within OBJECTIVE_PRESSURE_RADIUS_KM of this
         goal's objective.  Triggers an extra air-unit allocation in evaluate().
+        "Known" = in this side's intel picture (a track seen within
+        PRESSURE_TRACK_MAX_AGE_MIN), not ground truth — when the engine supplies
+        the picture. Without one (standalone use) it falls back to truth.
         """
         if not goal.objective_id:
             return False
         obj = objectives.get(goal.objective_id)
         if obj is None:
             return False
+        if self.tracks is not None:
+            max_age = PRESSURE_TRACK_MAX_AGE_MIN * 60.0 / max(1.0, self.tick_s)
+            return any(
+                not tr.destroyed and self.tick - tr.last_seen_tick <= max_age
+                and haversine(tr.lat, tr.lon, obj.lat, obj.lon) <= OBJECTIVE_PRESSURE_RADIUS_KM
+                for tr in self.tracks.values()
+            )
         enemy_side = "red" if self.side == "blue" else "blue"
         return any(
             u for u in units.values()
@@ -203,7 +228,9 @@ class Commander:
                 # Loadout determines which target class is hunted — no loadout override here.
                 return Mission(type=MissionType.INTERCEPT, status=MissionStatus.EN_ROUTE)
 
-        elif t == "patrol":
+        elif t in ("patrol", "surveil"):
+            if t == "surveil" and not (uc == UnitClass.AIR and _is_isr(unit)):
+                return None
             plat = goal.area_lat
             plon = goal.area_lon
             if plat is None and goal.objective_id:
@@ -300,6 +327,8 @@ class Commander:
                         candidates = walk + lift
                     if uc == UnitClass.AIR:
                         candidates = [u for u in candidates if u.airborne]
+                        # ISR assets serve only surveil goals; only ISR assets serve them
+                        candidates = [u for u in candidates if _is_isr(u) == (goal.type == "surveil")]
                     # Skip units that don't have enough fuel to reach the goal and RTB.
                     # RTB-capable aircraft need sufficient margin; others (ground, naval)
                     # don't burn fuel quickly enough to worry at this granularity.

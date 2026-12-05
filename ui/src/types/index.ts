@@ -174,7 +174,7 @@ export interface CombatEvent {
 }
 
 export interface SideGoal {
-  type: 'hold' | 'capture' | 'intercept' | 'patrol' | 'strike';
+  type: 'hold' | 'capture' | 'intercept' | 'patrol' | 'strike' | 'surveil';
   priority: number;
   objective_id: string | null;
   area_lat: number | null;

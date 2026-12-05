@@ -181,6 +181,30 @@
       "home_base_lon": -125.053
     },
     {
+      "id": "aur_mq9_1",
+      "name": "ISR Drone (MQ-9B)",
+      "nation": "aurelia",
+      "side": "blue",
+      "unit_class": "air",
+      "unit_type": "mq9b_seaguardian",
+      "lat": -33.1256,
+      "lon": -125.7043,
+      "airborne": true,
+      "home_base_lat": -33.1256,
+      "home_base_lon": -125.7043
+    },
+    {
+      "id": "aur_sigint_1",
+      "name": "Coastal SIGINT Station",
+      "nation": "aurelia",
+      "side": "blue",
+      "unit_class": "ground",
+      "unit_type": "sigint_station",
+      "lat": -32.999,
+      "lon": -124.0512,
+      "airborne": true
+    },
+    {
       "id": "aur_patriot_1",
       "name": "1 Patriot Bn",
       "nation": "aurelia",
@@ -327,6 +351,32 @@
       "home_base_lon": -119.84
     },
     {
+      "id": "bor_orion_1",
+      "name": "ISR Drone (Orion)",
+      "nation": "borvia",
+      "side": "red",
+      "unit_class": "air",
+      "unit_type": "orion_uav",
+      "lat": -34.5031,
+      "lon": -119.132,
+      "airborne": true,
+      "home_base_lat": -34.5031,
+      "home_base_lon": -119.132
+    },
+    {
+      "id": "bor_il20_1",
+      "name": "SIGINT Flight (Il-20M)",
+      "nation": "borvia",
+      "side": "red",
+      "unit_class": "air",
+      "unit_type": "il20m_coot",
+      "lat": -34.5031,
+      "lon": -119.132,
+      "airborne": true,
+      "home_base_lat": -34.5031,
+      "home_base_lon": -119.132
+    },
+    {
       "id": "bor_s400_1",
       "name": "S-400 Bty",
       "nation": "borvia",
@@ -459,6 +509,12 @@
         "air_count": 1
       },
       {
+        "type": "surveil",
+        "objective_id": "strait_south",
+        "priority": 1,
+        "air_count": 1
+      },
+      {
         "type": "patrol",
         "objective_id": "strait_south",
         "priority": 2,
@@ -499,6 +555,12 @@
         "type": "intercept",
         "priority": 2,
         "air_count": 1
+      },
+      {
+        "type": "surveil",
+        "objective_id": "strait_south",
+        "priority": 1,
+        "air_count": 2
       },
       {
         "type": "hold",

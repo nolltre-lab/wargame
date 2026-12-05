@@ -26,7 +26,8 @@ from __future__ import annotations
 from dataclasses import dataclass, asdict
 from typing import Dict, List, Optional
 
-from .combat import UNIT_TYPE_LIB, _radar_range, unit_detection_range, sensor_range, ESM_FACTOR
+from .combat import (UNIT_TYPE_LIB, _radar_range, unit_detection_range, sensor_range, ESM_FACTOR,
+                     radar_horizon_km, _effective_altitude)
 from .geo import haversine
 from .unit import Unit
 
@@ -35,7 +36,15 @@ from .unit import Unit
 TRACK_EXPIRY_H = {"air": 1.0, "subsurface": 3.0, "sea_surface": 12.0, "ground": 12.0}
 MAX_UNCERTAINTY_KM = {"air": 300.0, "subsurface": 60.0, "sea_surface": 200.0, "ground": 100.0}
 ID_RANK = {"contact": 0, "class": 1, "type": 2}
-SOURCE_ERROR_KM = {"radar": 0.5, "esm": 8.0, "sonar": 3.0, "satellite": 0.2}
+SOURCE_ERROR_KM = {"radar": 0.5, "esm": 8.0, "sonar": 3.0, "satellite": 0.2, "sigint": 5.0}
+# Dedicated SIGINT/ELINT (unit_types `sigint_km`): passive, long range, only
+# against units whose radar is on (emcon=True), line-of-sight limited.
+# Emitter fingerprinting gives the type inside this fraction of sigint_km.
+SIGINT_TYPE_FRACTION = 0.5
+# ELINT only hears actual radars: a unit whose sensor is a radar of at least
+# this range (not infantry eyes, not a passive station). COMINT on battalion
+# radio traffic is a separate, coarser source (roadmap).
+EMITTER_MIN_SENSOR_KM = 20.0
 # Inside this fraction of the detecting sensor's range the observation is good
 # enough to identify the exact type (radar/ESM); beyond it, only the class.
 TYPE_ID_FRACTION = 0.6
@@ -67,12 +76,25 @@ def _class_label(unit: Unit) -> str:
     return unit.unit_class.value
 
 
+def _sigint(scanner: Unit, target: Unit, dist: float) -> Optional[tuple]:
+    sig = float(UNIT_TYPE_LIB.get(scanner.unit_type, {}).get("sigint_km", 0.0))
+    if sig <= 0 or not target.emcon or dist > sig:
+        return None
+    if float(UNIT_TYPE_LIB.get(target.unit_type, {}).get("sensor_km", 0)) < EMITTER_MIN_SENSOR_KM:
+        return None
+    if scanner.unit_class.value == "air" and not scanner.airborne:
+        return None
+    if dist > radar_horizon_km(_effective_altitude(scanner), _effective_altitude(target)):
+        return None
+    return "sigint", ("type" if dist <= sig * SIGINT_TYPE_FRACTION else "class")
+
+
 def _observe(scanner: Unit, target: Unit) -> Optional[tuple]:
     """(source, id_level) if scanner detects target this tick, else None."""
     dist = haversine(scanner.lat, scanner.lon, target.lat, target.lon)
     det = unit_detection_range(scanner, target)
     if det <= 0 or dist > det:
-        return None
+        return _sigint(scanner, target, dist)
     if UNIT_TYPE_LIB.get(target.unit_type, {}).get("is_submarine", False):
         return "sonar", "class"
     radar = _radar_range(scanner, target)

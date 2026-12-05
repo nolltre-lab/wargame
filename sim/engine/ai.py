@@ -827,12 +827,45 @@ def _evasion_waypoints(
         return [destination(unit.lat, unit.lon, flee_hdg, _FLEE_KM)]
 
 
+# Intel-track cueing: with no live target, intercept/strike units fly toward
+# the freshest track of a valid target class in their side's picture
+# (engine/intel.py), if it isn't older than this (minutes) — air moves fast.
+TRACK_CUE_MAX_AGE_MIN = {"air": 15.0, "naval": 360.0, "ground": 360.0}
+TRACK_CUE_ARRIVE_KM = 20.0
+
+
+def _track_cue(unit: Unit, side_tracks: Optional[dict], tick: int, tick_s: float):
+    """(lat, lon, unit_class) of the best intel track to head for, or None."""
+    if not side_tracks:
+        return None
+    allowed = unit_valid_targets(unit)
+    if unit.unit_class == UnitClass.NAVAL:
+        allowed = [c for c in allowed if c == "naval"]
+    preferred = _loadout_primary_target_class(unit)
+    best, best_key = None, None
+    for tr in side_tracks.values():
+        if tr.destroyed or tr.unit_class is None:
+            continue  # only classified tracks: you can't plan a strike on "something"
+        cls = tr.unit_class
+        if cls not in allowed:
+            continue
+        age_min = (tick - tr.last_seen_tick) * tick_s / 60.0
+        if age_min > TRACK_CUE_MAX_AGE_MIN.get(cls, 60.0):
+            continue
+        key = (0 if cls == preferred else 1, age_min, haversine(unit.lat, unit.lon, tr.lat, tr.lon))
+        if best_key is None or key < best_key:
+            best, best_key = (tr.lat, tr.lon, cls), key
+    return best
+
+
 def resolve_missions(
     units: Dict[str, Unit],
     objectives: Dict[str, Objective],
     under_fire: Dict[str, List[str]] | None = None,
     tick: int = 0,
     neutral_countries: Optional[set] = None,
+    intel_tracks: Optional[Dict[str, dict]] = None,
+    tick_s: float = 60.0,
 ) -> List[dict]:
     if under_fire is None:
         under_fire = {}
@@ -913,8 +946,10 @@ def resolve_missions(
         # Surveillance threat avoidance: AWACS/MPA flee enemy air before doing anything else.
         # Not while RTB (same rule as evasion below): fleeing away from home on
         # bingo fuel made AWACS bounce between flee and RTB until it flamed out.
+        # Expendable (uncrewed) ISR drones don't flee — that's the point of them.
         if (_is_surveillance(unit) and unit.airborne and unit.fuel_pct > 0.0
-                and not (m is not None and m.type == MissionType.RTB)):
+                and not (m is not None and m.type == MissionType.RTB)
+                and not UNIT_TYPE_LIB.get(unit.unit_type, {}).get("expendable", False)):
             flee_wps = _flee_waypoints(unit, units)
             if flee_wps:
                 unit.waypoints = flee_wps
@@ -1088,7 +1123,21 @@ def resolve_missions(
                 gci_ids=gci_ids.get(unit.side.value),
             )
             if target is None:
-                # No enemy in sensor picture yet — hold orbit and wait for detection.
+                # Nothing known live. Head for the freshest suitable intel track
+                # (e.g. a satellite fix of ships in port) — still needs own
+                # detection to fire — else hold orbit and wait.
+                cue = _track_cue(unit, (intel_tracks or {}).get(unit.side.value), tick, tick_s)
+                can_move = unit.unit_class == UnitClass.NAVAL or (unit.unit_class == UnitClass.AIR and unit.airborne)
+                if cue is not None and can_move:
+                    if cue[2] in ("ground", "naval"):
+                        _set_altitude_phase(unit, "ingress")
+                    if haversine(unit.lat, unit.lon, cue[0], cue[1]) > TRACK_CUE_ARRIVE_KM:
+                        if (not unit.waypoints
+                                or haversine(unit.waypoints[-1][0], unit.waypoints[-1][1], cue[0], cue[1]) > 5.0):
+                            unit.waypoints = _route_to(unit, cue[0], cue[1], neutral_countries)
+                        unit.speed = _transit_speed(unit)
+                        m.status = MissionStatus.EN_ROUTE
+                        continue
                 if unit.unit_class == UnitClass.AIR and unit.airborne:
                     if not unit.waypoints:
                         unit.waypoints = _patrol_circuit(unit.lat, unit.lon, HOLDING_RADIUS_KM)

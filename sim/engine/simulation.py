@@ -436,6 +436,7 @@ class SimulationEngine:
         mission_events = resolve_missions(
             self.units, self.objectives, under_fire, self.tick_count,
             self.neutral_countries,
+            intel_tracks=self.intel.tracks, tick_s=self.tick_duration,
         )
         for e in mission_events:
             e["tick"] = self.tick_count
@@ -444,6 +445,8 @@ class SimulationEngine:
         # Commander AI: re-evaluate goals and assign missions to available units
         self._refresh_commander_goals()
         for commander in self.commanders.values():
+            commander.tracks = self.intel.tracks.get(commander.side)
+            commander.tick, commander.tick_s = self.tick_count, self.tick_duration
             # Embarked battalions are included so goals they're in transit for count as served
             cmd_events = commander.evaluate({**self.units, **self.embarked}, self.objectives, self.tick_count)
             for e in cmd_events:

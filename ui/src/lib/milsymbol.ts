@@ -90,6 +90,11 @@ const NATO_ATTRS: Record<string, { dimension: string; function_id: string; echel
   p8a_poseidon:      { dimension: 'A', function_id: 'WMS',  echelon: '-' },
   c130j_transport:   { dimension: 'A', function_id: 'MFC',  echelon: '-' },
   il76md_transport:  { dimension: 'A', function_id: 'MFC',  echelon: '-' },
+  mq9b_seaguardian:  { dimension: 'A', function_id: 'MFQ',  echelon: '-' },
+  rq4b_global_hawk:  { dimension: 'A', function_id: 'MFQ',  echelon: '-' },
+  orion_uav:         { dimension: 'A', function_id: 'MFQ',  echelon: '-' },
+  rc135w_rivet_joint:{ dimension: 'A', function_id: 'MFR',  echelon: '-' },
+  il20m_coot:        { dimension: 'A', function_id: 'MFR',  echelon: '-' },
   il38n:             { dimension: 'A', function_id: 'WMS',  echelon: '-' },
   // ── GROUND (G) ─────────────────────────────────────────────────────────
   challenger2:       { dimension: 'G', function_id: 'UCA',  echelon: 'F' },
@@ -119,6 +124,7 @@ const NATO_ATTRS: Record<string, { dimension: string; function_id: string; echel
   bastion_p:         { dimension: 'G', function_id: 'UCMS', echelon: 'E' },
   bal_battery:       { dimension: 'G', function_id: 'UCMS', echelon: 'E' },
   rbs15_battery:     { dimension: 'G', function_id: 'UCMS', echelon: 'E' },
+  sigint_station:    { dimension: 'G', function_id: 'UUE',  echelon: '-' },
   // ── SEA SURFACE (S) ────────────────────────────────────────────────────
   destroyer_arleigh: { dimension: 'S', function_id: 'CLDD', echelon: '-' },
   frigate_hnlms:     { dimension: 'S', function_id: 'CLFF', echelon: '-' },

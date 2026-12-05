@@ -5,7 +5,7 @@ import type { SideGoal, Side } from '../types';
 const API = 'http://localhost:8000';
 const MONO = { fontFamily: '"Courier New", monospace' } as const;
 
-const GOAL_TYPES: SideGoal['type'][] = ['hold', 'capture', 'intercept', 'patrol', 'strike'];
+const GOAL_TYPES: SideGoal['type'][] = ['hold', 'capture', 'intercept', 'patrol', 'strike', 'surveil'];
 
 const GOAL_LABEL: Record<SideGoal['type'], string> = {
   hold:      'HOLD',
@@ -13,6 +13,7 @@ const GOAL_LABEL: Record<SideGoal['type'], string> = {
   intercept: 'INTERCEPT',
   patrol:    'PATROL',
   strike:    'STRIKE',
+  surveil:   'SURVEIL (ISR)',
 };
 
 const GOAL_COLOR: Record<SideGoal['type'], string> = {
@@ -21,6 +22,7 @@ const GOAL_COLOR: Record<SideGoal['type'], string> = {
   intercept: '#ff4488',
   patrol:    '#4488ff',
   strike:    '#ff6633',
+  surveil:   '#aa88ff',
 };
 
 const SIDE_COLOR: Record<Side, string> = {
@@ -62,7 +64,7 @@ export function GoalsPanel() {
     await postGoals(activeOwner || activeSide, tagged);
   };
 
-  const needsObjective = (t: SideGoal['type']) => t === 'hold' || t === 'capture' || t === 'patrol';
+  const needsObjective = (t: SideGoal['type']) => t === 'hold' || t === 'capture' || t === 'patrol' || t === 'surveil';
 
   const addGoal = async () => {
     const obj_id = needsObjective(addType) ? (addObjId || null) : null;
